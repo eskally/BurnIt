@@ -42,7 +42,7 @@ Kaj bo aplikacija znala?
 ## 👯‍♀️ Najina Ekipa
 
 *   **Ela Škalič** ([@eskally](https://github.com/eskally))
-*   **Katja Slekovec** ([@KatjaGHub](https://github.com/KatjaGHub)
+*   **Katja Slekovec** ([@KatjaGHub](https://github.com/KatjaGHub))
 
 ## 🎓 Kontekst Predmetov
 
