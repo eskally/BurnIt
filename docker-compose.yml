@@ -1,0 +1,22 @@
+# docker-compose.yml
+version: '3.8' 
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0.18
+    container_name: mosquitto_broker 
+    restart: unless-stopped # Samodejno zažene kontejner, razen če je bil ročno ustavljen
+    ports:
+      # Mapiraj port 1883 na tvojem računalniku na port 1883 v kontejnerju 
+      - "1883:1883"
+      # Kasneje lahko dodave še port za WebSockets, če bo potreben (npr. 9001)
+      # - "9001:9001"
+    volumes:
+      # Poveži (mount) lokalno konfiguracijsko datoteko v kontejner (samo za branje - ro)
+      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      # Poveži lokalno mapo za podatke (vztrajnost) v kontejner (branje/pisanje - rw)
+      - ./mosquitto/data:/mosquitto/data:rw
+      # Poveži lokalno mapo za loge v kontejner (branje/pisanje - rw)
+      - ./mosquitto/log:/mosquitto/log:rw
+    # Uporabnik znotraj kontejnerja (za boljso varnost, da ne teče kot root)
+    # user: "1883" # UID 1883 je pogosto uporabljen za mosquitto uporabnika v uradni sliki
