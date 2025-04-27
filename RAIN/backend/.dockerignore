@@ -1,0 +1,12 @@
+# Ignoriraj Git mapo
+.git
+.gitignore
+
+node_modules
+
+# Ignoriraj okoljske spremenljivke (te se podajo ob zagonu kontejnerja)
+.env
+
+# Ignoriraj datoteke za logiranje npm
+npm-debug.log
+
