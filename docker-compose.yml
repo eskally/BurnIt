@@ -1,22 +1,91 @@
-# docker-compose.yml
+# ./docker-compose.yml
 version: '3.8' 
 
 services:
+  # --- MQTT Broker ---
   mosquitto:
     image: eclipse-mosquitto:2.0.18
-    container_name: mosquitto_broker 
-    restart: unless-stopped # Samodejno zažene kontejner, razen če je bil ročno ustavljen
+    container_name: mosquitto_broker
+    restart: unless-stopped
     ports:
-      # Mapiraj port 1883 na tvojem računalniku na port 1883 v kontejnerju 
+      # Standardni MQTT port
       - "1883:1883"
-      # Kasneje lahko dodave še port za WebSockets, če bo potreben (npr. 9001)
+      # Port za WebSockets (kasneje za frontend)
       # - "9001:9001"
     volumes:
-      # Poveži (mount) lokalno konfiguracijsko datoteko v kontejner (samo za branje - ro)
+      # Poveže konfiguracijsko datoteko (samo za branje)
       - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
-      # Poveži lokalno mapo za podatke (vztrajnost) v kontejner (branje/pisanje - rw)
+      # Poveže mapo za podatke (vztrajnost)
       - ./mosquitto/data:/mosquitto/data:rw
-      # Poveži lokalno mapo za loge v kontejner (branje/pisanje - rw)
-      - ./mosquitto/log:/mosquitto/log:rw
-    # Uporabnik znotraj kontejnerja (za boljso varnost, da ne teče kot root)
-    # user: "1883" # UID 1883 je pogosto uporabljen za mosquitto uporabnika v uradni sliki
+    networks:
+      - burnit_net # Poveži v skupno omrežje
+
+  # --- MongoDB Baza ---
+  mongo:
+    image: mongo:latest 
+    container_name: mongodb_burnit
+    restart: unless-stopped
+    ports:
+      # Standardni MongoDB port 
+      - "27017:27017"
+    volumes:
+      # Uporabi imenovani volumen za shranjevanje podatkov baze
+      - mongo_data:/data/db
+    environment:
+      # Nastavitve za root uporabnika (trenutno ni potrebno za testiranje)
+      # MONGO_INITDB_ROOT_USERNAME: admin
+      # MONGO_INITDB_ROOT_PASSWORD: geslo
+      MONGO_INITDB_DATABASE: BurnItDB # Ime baze, ki jo lahko ustvari ob prvem zagonu
+    networks:
+      - burnit_net # Poveže v skupno omrežje
+
+  # --- Backend Aplikacija (Node.js) ---
+  backend:
+    container_name: backend_burnit
+    # Zgradi sliko iz Dockerfila v mapi RAIN/backend
+    build:
+      context: ./RAIN/backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      # Vrata, ki jih izpostavi backend (5001 na hostu -> 5000 v kontejnerju)
+      - "5001:5000"
+    environment:
+      # Vrednost bo vzeta iz .env datoteke v korenu projekta (BurnIt/.env)
+      MONGODB_URI: "mongodb://mongo:27017/BurnItDB"
+      PORT: 5000 
+      MQTT_BROKER_URL: "mqtt://mosquitto:1883" 
+    depends_on:
+      - mongo
+      - mosquitto
+    networks:
+      - burnit_net # Poveže v skupno omrežje
+
+  # --- Frontend Aplikacija (React) ---
+  frontend:
+    container_name: frontend_burnit
+    # Zgradi sliko iz Dockerfila v mapi RAIN/frontend (Dockerfile še moraš ustvariti!)
+    build:
+      context: ./RAIN/frontend
+      dockerfile: Dockerfile 
+    restart: unless-stopped
+    ports:
+      # Vrata za React 
+      - "3000:3000" #za React dev server
+    environment:
+       REACT_APP_API_URL: "http://localhost:5001" # URL, preko katerega frontend dostopa do backenda
+    depends_on:
+      - backend # Frontend je odvisen od backenda
+    networks:
+      - burnit_net # Poveže v skupno omrežje
+
+
+# --- Omrežja ---
+# Definira skupno omrežje, da se kontejnerji lahko "pogovarjajo" med seboj preko imen storitev
+networks:
+  burnit_net:
+    driver: bridge # Standardni gonilnik za omrežje
+
+# --- Volumni ---
+volumes:
+  mongo_data: # Podatki bodo shranjeni v Dockerju in ne bodo izgubljeni ob odstranitvi kontejnerja
