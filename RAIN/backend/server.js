@@ -11,6 +11,11 @@ const port = process.env.PORT || 5000;
 app.use(cors()); // Dovoli klice iz drugih domen
 app.use(express.json()); // Omogoči branje JSON podatkov v zahtevkih
 
+const userRoutes = require('./routes/userRoutes');
+
+// poveže user routes na pot /api/users
+app.use('/api/users', userRoutes);
+
 
 // Pridobi povezovalni niz iz okoljskih spremenljivk
 const dbURI = process.env.MONGODB_URI;
