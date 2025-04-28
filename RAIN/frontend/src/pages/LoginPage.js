@@ -1,0 +1,116 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import { Form, Button, Container, Row, Col, Alert, Card } from 'react-bootstrap';
+
+const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5001';
+
+// Pass setToken kot prop iz App.js
+function LoginPage({ setToken }) {
+  const [formData, setFormData] = useState({
+    email: '',
+    password: '',
+  });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+
+  const handleChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    try {
+      const response = await axios.post(`${API_BASE_URL}/api/users/login`, formData);
+      const receivedToken = response.data.token;
+
+      if (receivedToken) {
+        // Shrani žeton v localStorage IN posodobi stanje v App.js
+        localStorage.setItem('token', receivedToken);
+        setToken(receivedToken);
+        // Preusmeri na domačo stran
+        navigate('/home');
+      } else {
+          setError('Prijava ni uspela: Žeton ni bil prejet.');
+      }
+
+    } catch (err) {
+      console.error("Login error details:", err.response?.data);
+       if (err.response && err.response.data && err.response.data.message) {
+         setError(err.response.data.message);
+       } else {
+         setError('Prijava ni uspela. Preverite email in geslo.');
+       }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Container className="mt-5"> 
+      <Row className="justify-content-md-center">
+        <Col xs={12} md={6} lg={5}> 
+          <Card className="shadow-sm"> 
+            <Card.Body className="p-4"> 
+              <h2 className="text-center mb-4">Prijava</h2> 
+
+              {error && <Alert variant="danger">{error}</Alert>}
+
+              <Form onSubmit={handleSubmit}>
+                <Form.Group className="mb-3" controlId="formLoginEmail">
+                  <Form.Label>Email naslov</Form.Label>
+                  <Form.Control
+                    type="email"
+                    placeholder="Vnesite email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    required
+                    disabled={loading}
+                  />
+                </Form.Group>
+
+                <Form.Group className="mb-3" controlId="formLoginPassword">
+                  <Form.Label>Geslo</Form.Label>
+                  <Form.Control
+                    type="password"
+                    placeholder="Geslo"
+                    name="password"
+                    value={formData.password}
+                    onChange={handleChange}
+                    required
+                    disabled={loading}
+                  />
+                </Form.Group>
+
+                <div className="d-grid">
+                  <Button variant="primary" type="submit" disabled={loading} size="lg">
+                    {loading ? (
+                      <>
+                        <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        {' '}Prijavljanje...
+                      </>
+                    ) : (
+                      'Prijava'
+                    )}
+                  </Button>
+                </div>
+              </Form>
+
+              <div className="text-center mt-3">
+                Nimate računa? <a href="/register">Registrirajte se</a>
+              </div>
+
+            </Card.Body>
+          </Card>
+        </Col>
+      </Row>
+    </Container>
+  );
+}
+
+export default LoginPage;
