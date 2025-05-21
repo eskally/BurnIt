@@ -80,6 +80,24 @@ services:
     networks:
       - burnit_net # Poveže v skupno omrežje
 
+   # --- ORV API Aplikacija (Python/Flask) ---
+  orv_api:
+    container_name: orv_api_burnit
+    build:
+      context: ./ORV/FaceRecognitionAPI  # Pot do mape, kjer je Dockerfile za ORV
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      # Port, na katerem posluša ORV API (npr. 5002 na hostu -> 5001 v kontejnerju, kot je v app.py)
+      - "5003:5001"
+    environment:
+      # FLASK_ENV: development # Ali production
+      # MODEL_PATH: /app/model_files/face_model.h5 # Pot do modela
+      PORT: 5001 # Port znotraj kontejnerja
+  
+    networks:
+      - burnit_net
+
 
 # --- Omrežja ---
 # Definira skupno omrežje, da se kontejnerji lahko "pogovarjajo" med seboj preko imen storitev
