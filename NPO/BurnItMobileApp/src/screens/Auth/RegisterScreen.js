@@ -17,15 +17,15 @@ import CustomInput from '../../components/CustomInput';
 import { COLORS, SIZES, FONTS } from '../../styles/theme';
 
 function RegisterScreen({ navigation }) {
-  const [username, setUsername] = useState('');
+  const [name, setName] = useState(''); // PREJ username
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const { signUp, isLoading, error, clearError } = useAuth();
 
   const handleRegister = async () => {
-     clearError();
-    if (!username || !email || !password || !confirmPassword) {
+    clearError();
+    if (!name || !email || !password || !confirmPassword) {
       Alert.alert('Napaka', 'Prosimo, izpolnite vsa polja.');
       return;
     }
@@ -33,9 +33,7 @@ function RegisterScreen({ navigation }) {
       Alert.alert('Napaka', 'Gesli se ne ujemata.');
       return;
     }
-    // Dodaj še preverjanje veljavnosti emaila, moči gesla itd.
-    await signUp(username, email, password);
-    // Uspešna registracija bo preusmerila preko AuthContexta
+    await signUp(name, email, password); // PREJ username
   };
 
   return (
@@ -49,10 +47,10 @@ function RegisterScreen({ navigation }) {
           <Text style={styles.subtitle}>Pridruži se BurnIt skupnosti!</Text>
 
           <CustomInput
-            label="Uporabniško ime"
-            value={username}
-            onChangeText={setUsername}
-            placeholder="Izberite uporabniško ime"
+            label="Ime"
+            value={name}
+            onChangeText={setName}
+            placeholder="Vnesite svoje ime"
           />
 
           <CustomInput
@@ -79,7 +77,7 @@ function RegisterScreen({ navigation }) {
             secureTextEntry
           />
 
-           {error && ( // Prikaz splošne napake
+          {error && (
             <Text style={styles.errorText}>{error}</Text>
           )}
 
@@ -106,10 +104,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
   },
-   container: {
+  container: {
     flex: 1,
   },
-   scrollView: {
+  scrollView: {
     flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
@@ -120,13 +118,13 @@ const styles = StyleSheet.create({
     ...FONTS.h1,
     color: COLORS.primary,
     marginBottom: SIZES.margin,
-     textAlign: 'center',
+    textAlign: 'center',
   },
   subtitle: {
     ...FONTS.body,
     color: COLORS.textLight,
     marginBottom: SIZES.padding * 2,
-     textAlign: 'center',
+    textAlign: 'center',
   },
   registerButton: {
     marginTop: SIZES.margin,
@@ -142,10 +140,10 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     fontWeight: 'bold',
   },
-   errorText: {
-      color: COLORS.error,
-      textAlign: 'center',
-      marginBottom: SIZES.margin,
+  errorText: {
+    color: COLORS.error,
+    textAlign: 'center',
+    marginBottom: SIZES.margin,
   },
 });
 

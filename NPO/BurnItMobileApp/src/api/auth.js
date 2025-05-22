@@ -1,49 +1,77 @@
 // src/api/auth.js
 
-// Placeholder funkcija za prijavo - ZAMENJAJ S PRAVIM API KLICEM
-export const loginUser = async (username, password) => {
-    console.log('API Call: Logging in user:', username);
-    // Simulacija API klica
-    return new Promise((resolve, reject) => {
-      setTimeout(() => {
-        if (username === 'test' && password === 'pass') {
-          console.log('API Response: Login Success');
-          resolve({ token: 'fake-jwt-token', user: { username: 'test', name: 'Test User' } });
-        } else {
-          console.log('API Response: Login Failed');
-          reject(new Error('Napačno uporabniško ime ali geslo'));
-        }
-      }, 1500); // Simulacija zamika omrežja
+const API_BASE_URL = 'http://localhost:5001'; // Prilagodi, če uporabljaš drugo domeno/IP
+
+// Prijava uporabnika z email + geslom
+export const loginUser = async (email, password) => {
+  console.log('API Call: Logging in user:', email);
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/users/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ email, password })
     });
-  };
-  
-  // Placeholder funkcija za registracijo - ZAMENJAJ S PRAVIM API KLICEM
-  export const registerUser = async (username, email, password) => {
-    console.log('API Call: Registering user:', username, email);
-    // Simulacija API klica
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        console.log('API Response: Registration Success');
-        resolve({ token: 'new-fake-jwt-token', user: { username, name: username } });
-      }, 2000);
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.message || 'Prijava ni uspela.');
+    }
+
+    const data = await response.json();
+    console.log('API Response: Login Success');
+    return data;
+
+  } catch (error) {
+    console.error('API Response: Login Failed', error.message);
+    throw error;
+  }
+};
+
+// Registracija uporabnika (ime = username)
+export const registerUser = async (name, email, password) => {
+  console.log('API Call: Registering user:', name, email);
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/users/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ name, email, password })
     });
-  };
-  
-  // Placeholder funkcija za prepoznavo obraza - ZAMENJAJ S PRAVIM API KLICEM
-  export const faceRecognitionCheck = async (imageData) => {
-    console.log('API Call: Performing face recognition...');
-    // Simulacija API klica
-    return new Promise((resolve, reject) => {
-      setTimeout(() => {
-        // V realnosti bi tu preverili sliko z API-jem
-        const success = Math.random() > 0.3; // Naključni uspeh/neuspeh za testiranje
-        if (success) {
-          console.log('API Response: Face Recognition Success');
-          resolve({ success: true });
-        } else {
-          console.log('API Response: Face Recognition Failed');
-          reject(new Error('Prepoznava obraza neuspešna'));
-        }
-      }, 2500);
-    });
-  };
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.message || 'Registracija ni uspela.');
+    }
+
+    const data = await response.json();
+    console.log('API Response: Registration Success');
+    return data;
+
+  } catch (error) {
+    console.error('API Response: Registration Failed', error.message);
+    throw error;
+  }
+};
+
+// Prepoznavo obraza – simulirano
+export const faceRecognitionCheck = async (imageData) => {
+  console.log('API Call: Performing face recognition...');
+  // Simulacija API klica
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      const success = Math.random() > 0.3;
+      if (success) {
+        console.log('API Response: Face Recognition Success');
+        resolve({ success: true });
+      } else {
+        console.log('API Response: Face Recognition Failed');
+        reject(new Error('Prepoznava obraza neuspešna'));
+      }
+    }, 2500);
+  });
+};

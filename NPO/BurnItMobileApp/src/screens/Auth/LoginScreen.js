@@ -17,17 +17,17 @@ import CustomInput from '../../components/CustomInput';
 import { COLORS, SIZES, FONTS } from '../../styles/theme';
 
 function LoginScreen({ navigation }) {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { signIn, isLoading, error, clearError } = useAuth(); // Dodaj error in clearError
 
   const handleLogin = async () => {
     clearError(); // Počisti prejšnje napake
-    if (!username || !password) {
-       Alert.alert('Napaka', 'Prosimo, vnesite uporabniško ime in geslo.');
+    if (!email || !password) {
+       Alert.alert('Napaka', 'Prosimo, vnesite email in geslo.');
        return;
     }
-    await signIn(username, password);
+    await signIn(email, password);
     // Če je prijava uspešna, bo AuthContext poskrbel za preusmeritev
     // Če pride do napake, jo prikažemo spodaj
   };
@@ -43,10 +43,10 @@ function LoginScreen({ navigation }) {
           <Text style={styles.subtitle}>Prijavite se za nadaljevanje</Text>
 
           <CustomInput
-            label="Uporabniško ime"
-            value={username}
-            onChangeText={setUsername}
-            placeholder="Vnesite uporabniško ime"
+            label="Email"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="Vnesite email"
             // error={error && error.includes('uporabniško ime') ? error : null} // Primer prikaza specifične napake
           />
 
