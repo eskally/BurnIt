@@ -10,8 +10,8 @@ services:
     ports:
       # Standardni MQTT port
       - "1883:1883"
-      # Port za WebSockets (kasneje za frontend)
-      # - "9001:9001"
+      # Port za WebSockets 
+      - "8083:8083"
     volumes:
       # Poveže konfiguracijsko datoteko (samo za branje)
       - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro

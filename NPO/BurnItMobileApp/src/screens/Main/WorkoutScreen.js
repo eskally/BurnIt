@@ -4,6 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import CustomButton from '../../components/CustomButton';
 import { COLORS, SIZES, FONTS } from '../../styles/theme';
+import { connectMQTT, publishMQTT, disconnectMQTT } from '../../services/mqttService';
+import * as Location from 'expo-location';
 
 // Funkcija za formatiranje časa
 const formatTime = (totalSeconds) => {
@@ -19,32 +21,51 @@ function WorkoutScreen() {
   const [startTime, setStartTime] = useState(null);
   const [elapsedTime, setElapsedTime] = useState(0);
   const intervalRef = useRef(null);
+  const [location, setLocation] = useState(null);
 
-  // Zaženemo/ustavimo štoparico
   useEffect(() => {
     if (isTracking) {
-      setStartTime(Date.now() - elapsedTime * 1000); // Upoštevamo prejšnji čas, če nadaljujemo
-      intervalRef.current = setInterval(() => {
-        setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
-      }, 1000);
+      // Zahtevaj dovoljenje za lokacijo
+      (async () => {
+        let { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert('Napaka', 'Dostop do lokacije ni bil odobren.');
+          return;
+        }
+        await connectMQTT();
+
+        intervalRef.current = setInterval(async () => {
+          setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
+
+          const loc = await Location.getCurrentPositionAsync({});
+          setLocation(loc.coords);
+
+          const payload = {
+            time: new Date().toISOString(),
+            elapsedTime: Math.floor((Date.now() - startTime) / 1000),
+            gps: { lat: loc.coords.latitude, lon: loc.coords.longitude },
+            steps: Math.floor(Math.random() * 10) + 1 // simulirani koraki
+          };
+
+          publishMQTT('burnit/workout/data', JSON.stringify(payload));
+        }, 3000);
+      })();
     } else {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;
-        // Ko ustavimo, bi lahko shranili podatke
-        if (elapsedTime > 0) {
-            console.log(`Workout stopped. Duration: ${formatTime(elapsedTime)}`);
-            // Tukaj bi poslali podatke na strežnik/MQTT
-        }
+        disconnectMQTT();
       }
     }
-    // Počistimo interval ob unmountanju komponente
+
     return () => {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
+        intervalRef.current = null;
       }
+      disconnectMQTT();
     };
-  }, [isTracking, startTime]); // Odvisnosti useEffect
+  }, [isTracking]);// Odvisnosti useEffect
 
   const handleStartStop = () => {
     if (isTracking) {

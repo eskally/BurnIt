@@ -1,4 +1,18 @@
 import { registerRootComponent } from 'expo';
+import 'react-native-get-random-values'; 
+import 'react-native-url-polyfill/auto';
+
+import { Buffer } from 'buffer';
+global.Buffer = Buffer;
+import process from 'process';
+global.process = process;
+
+import { URL, URLSearchParams } from 'react-native-url-polyfill';
+global.URL = URL;
+global.URLSearchParams = URLSearchParams;
+
+import url from 'url';
+global.url = url;
 
 import App from './App';
 
