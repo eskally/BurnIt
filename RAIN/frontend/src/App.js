@@ -7,6 +7,7 @@ import Navbar from 'react-bootstrap/Navbar';
 import RegistrationPage from './pages/RegistrationPage';
 import LoginPage from './pages/LoginPage';
 import HomePage from './pages/HomePage'; 
+import WorkoutsPage from './pages/WorkoutPage';
 
 function App() {
   // Osnovno upravljanje stanja prijave 
@@ -28,6 +29,7 @@ function App() {
               {token ? (
                 <>
                   <Nav.Link as={Link} to="/home">Domov</Nav.Link>
+                  <Nav.Link as={Link} to="/workouts">Moje vadbe</Nav.Link>
                   <Nav.Link onClick={handleLogout}>Odjava</Nav.Link>
                 </>
               ) : (
@@ -48,6 +50,7 @@ function App() {
 
           {/* Strani dostopne samo prijavljenim */}
           <Route path="/home" element={token ? <HomePage /> : <Navigate to="/login" />} />
+          <Route path="/workouts" element={token ? <WorkoutsPage /> : <Navigate to="/login" />} />
 
           {/* Strani za prijavo in registracijo */}
           <Route path="/login" element={!token ? <LoginPage setToken={setToken} /> : <Navigate to="/home" />} />

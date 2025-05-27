@@ -98,6 +98,15 @@ services:
     networks:
       - burnit_net
 
+  mqtt-listener:
+    container_name: mqtt_listener
+    build:
+      context: ./mqtt-listener
+    depends_on:
+      - mosquitto
+      - backend
+    networks:
+      - burnit_net
 
 # --- Omrežja ---
 # Definira skupno omrežje, da se kontejnerji lahko "pogovarjajo" med seboj preko imen storitev

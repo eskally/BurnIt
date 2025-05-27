@@ -8,7 +8,7 @@ let client = null;
 
 export const connectMQTT = async () => {
   const mqttClient = new Client({
-    uri: 'ws://localhost:8083/mqtt', // ali IP če testiraš na fizični napravi
+    uri: 'ws://192.168.1.13:8083/mqtt', // ali IP če testiraš na fizični napravi
     clientId: 'burnit-mobile-' + Math.random().toString(16).substr(2, 8),
     storage: {
       setItem: async (key, item) => null,

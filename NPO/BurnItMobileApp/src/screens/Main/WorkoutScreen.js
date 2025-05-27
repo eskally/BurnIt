@@ -6,6 +6,8 @@ import CustomButton from '../../components/CustomButton';
 import { COLORS, SIZES, FONTS } from '../../styles/theme';
 import { connectMQTT, publishMQTT, disconnectMQTT } from '../../services/mqttService';
 import * as Location from 'expo-location';
+import { sendWorkoutData } from '../../services/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Funkcija za formatiranje časa
 const formatTime = (totalSeconds) => {
@@ -22,6 +24,7 @@ function WorkoutScreen() {
   const [elapsedTime, setElapsedTime] = useState(0);
   const intervalRef = useRef(null);
   const [location, setLocation] = useState(null);
+  const [workoutData, setWorkoutData] = useState([]); // <-- Dodaj array za zbiranje podatkov
 
   useEffect(() => {
     if (isTracking) {
@@ -36,18 +39,24 @@ function WorkoutScreen() {
 
         intervalRef.current = setInterval(async () => {
           setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
-
           const loc = await Location.getCurrentPositionAsync({});
           setLocation(loc.coords);
 
-          const payload = {
-            time: new Date().toISOString(),
-            elapsedTime: Math.floor((Date.now() - startTime) / 1000),
-            gps: { lat: loc.coords.latitude, lon: loc.coords.longitude },
-            steps: Math.floor(Math.random() * 10) + 1 // simulirani koraki
-          };
-
-          publishMQTT('burnit/workout/data', JSON.stringify(payload));
+          const token = await AsyncStorage.getItem('userToken');
+          if (token) {
+            // Zberi podatke v array, ne pošiljaj še!
+            setWorkoutData(prev => [
+              ...prev,
+              {
+                duration: Math.floor((Date.now() - startTime) / 1000),
+                steps: Math.floor(Math.random() * 10) + 1,
+                distance: 0.01,
+                calories: 2,
+                gps: { lat: loc.coords.latitude, lon: loc.coords.longitude },
+                timestamp: new Date().toISOString(),
+              }
+            ]);
+          }
         }, 3000);
       })();
     } else {
@@ -67,13 +76,44 @@ function WorkoutScreen() {
     };
   }, [isTracking]);// Odvisnosti useEffect
 
+  // Funkcija za pošiljanje vseh podatkov ob koncu vadbe
+  const sendAllWorkoutData = async () => {
+  const token = await AsyncStorage.getItem('userToken');
+  if (token && workoutData.length > 0) {
+    const totalDuration = workoutData[workoutData.length - 1]?.duration || 0;
+    const totalSteps = workoutData.reduce((sum, e) => sum + (e.steps || 0), 0);
+    const totalDistance = workoutData.reduce((sum, e) => sum + (e.distance || 0), 0);
+    const totalCalories = workoutData.reduce((sum, e) => sum + (e.calories || 0), 0);
+    const lastGPS = workoutData[workoutData.length - 1]?.gps || { lat: 0, lon: 0 };
+
+    const payload = {
+      duration: totalDuration,
+      steps: totalSteps,
+      distance: totalDistance,
+      calories: totalCalories,
+      gps: lastGPS,
+      timestamp: new Date().toISOString()
+    };
+
+    console.log('📦 Pošiljam workout payload:', payload); // Dodaj za debug
+
+    await sendWorkoutData(token, payload);
+    publishMQTT('burnit/workout/data', JSON.stringify({ token, ...payload }));
+
+    setWorkoutData([]); // Počisti po uspešnem pošiljanju
+  }
+};
+
   const handleStartStop = () => {
     if (isTracking) {
       // Ustavimo sledenje
       setIsTracking(false);
+      sendAllWorkoutData(); // <-- Pošlji vse podatke ob ustavitvi
     } else {
       // Začnemo sledenje (ali nadaljujemo)
       setStartTime(Date.now() - elapsedTime * 1000); // Ponastavimo začetni čas relativno na trenutni elapsedTime
+      setElapsedTime(0);
+      setWorkoutData([]); // Počisti prejšnje podatke
       setIsTracking(true);
       // Tukaj bi inicializirali GPS sledenje, štetje korakov...
       console.log("Starting workout tracking...");
