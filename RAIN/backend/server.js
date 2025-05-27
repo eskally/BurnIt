@@ -60,6 +60,6 @@ app.get('/', (req, res) => {
   res.send('Pozdravljen, Backend deluje!');
 });
 
-app.listen(port, () => {
+app.listen(port, '0.0.0.0', () => {
   console.log(`Backend strežnik teče na portu ${port}`);
 });
