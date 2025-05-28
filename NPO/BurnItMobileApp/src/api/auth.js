@@ -1,6 +1,7 @@
 // src/api/auth.js
+import { LOCAL_IP } from '@env';
 
-const API_BASE_URL = 'http://192.168.1.13:5001'; // Prilagodi, če uporabljaš drugo domeno/IP
+const API_BASE_URL = `http://${LOCAL_IP}:5001`; // Prilagodi, če uporabljaš drugo domeno/IP
 
 // Prijava uporabnika z email + geslom
 export const loginUser = async (email, password) => {

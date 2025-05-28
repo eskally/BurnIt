@@ -1,6 +1,8 @@
 // src/services/mqttService.js
 import { Client, Message } from 'react-native-paho-mqtt';
 import { Buffer } from 'buffer';
+import { LOCAL_IP } from '@env';
+
 
 global.Buffer = Buffer;
 
@@ -8,7 +10,7 @@ let client = null;
 
 export const connectMQTT = async () => {
   const mqttClient = new Client({
-    uri: 'ws://192.168.1.13:8083/mqtt', // ali IP če testiraš na fizični napravi
+    uri: `ws://${LOCAL_IP}:8083/mqtt`,// ali IP če testiraš na fizični napravi
     clientId: 'burnit-mobile-' + Math.random().toString(16).substr(2, 8),
     storage: {
       setItem: async (key, item) => null,

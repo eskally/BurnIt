@@ -1,6 +1,9 @@
+import { LOCAL_IP } from '@env';
+
+
 export const sendWorkoutData = async (token, workout) => {
   try {
-    const response = await fetch('http://192.168.1.13:5001/api/workouts', {
+    const response = await fetch(`http://${LOCAL_IP}:5001/api/workouts`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
