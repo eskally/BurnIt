@@ -9,6 +9,8 @@ import * as Location from 'expo-location';
 import { Pedometer } from 'expo-sensors';
 import { sendWorkoutData } from '../../services/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useNavigation } from '@react-navigation/native'; 
+
 
 const formatTime = (totalSeconds) => {
   const hours = Math.floor(totalSeconds / 3600);
@@ -41,6 +43,8 @@ function WorkoutScreen() {
   const [steps, setSteps] = useState(0);
   const pedometerSubscription = useRef(null);
   const [workoutData, setWorkoutData] = useState([]);
+  const navigation = useNavigation();
+  const sessionToken = 'FAKE_SESSION_TOKEN'; // TODO: pridobi pravi token iz backend/login
 
   useEffect(() => {
     if (isTracking) {
@@ -214,6 +218,13 @@ function WorkoutScreen() {
 
         <CustomButton title="Odjava" onPress={signOut} style={styles.logoutButton} />
       </View>
+      <View style={styles.topRightButton}>
+  <CustomButton
+    title="2FA"
+    onPress={() => navigation.navigate('FaceVerifyScreen', { sessionToken })}
+    style={styles.twoFaButton}
+  />
+</View>
     </SafeAreaView>
   );
 }
@@ -301,6 +312,18 @@ const styles = StyleSheet.create({
     bottom: SIZES.padding,
     width: '80%',
   },
+  topRightButton: {
+  position: 'absolute',
+  top: SIZES.padding,
+  right: SIZES.padding,
+  zIndex: 10,
+},
+twoFaButton: {
+  backgroundColor: COLORS.primary,
+  paddingHorizontal: 12,
+  paddingVertical: 6,
+  borderRadius: 8,
+},
 });
 
 export default WorkoutScreen;
