@@ -82,7 +82,7 @@ function WorkoutScreen() {
               }
             ]);
           }
-        }, 3000);
+        }, 1000);
       })();
     } else {
       if (intervalRef.current) {
