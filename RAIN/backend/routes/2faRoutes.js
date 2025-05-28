@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
 const TwoFA = require('../models/TwoFA');
+const crypto = require('crypto'); // Dodaj na vrh, če še ni
 
 // Middleware za preverjanje JWT
 function authMiddleware(req, res, next) {
@@ -19,7 +20,7 @@ function authMiddleware(req, res, next) {
 
 // 🔸 START 2FA SESSION
 router.post('/start', authMiddleware, async (req, res) => {
-  const sessionToken = crypto.randomUUID();
+  const sessionToken = crypto.randomUUID(); // <-- Ustvari sessionToken
   await TwoFA.create({
     userId: req.user.id,
     sessionToken,
@@ -27,7 +28,7 @@ router.post('/start', authMiddleware, async (req, res) => {
     createdAt: new Date()
   });
 
-  res.json({ sessionToken });
+  res.json({ token: sessionToken }); // <-- Vrni kot 'token'
 });
 
 // 🔸 GET STATUS OF 2FA

@@ -23,6 +23,8 @@ const twoFARoutes = require('./routes/2faRoutes');
 app.use('/api/2fa', twoFARoutes);
 
 
+
+
 // Pridobi povezovalni niz iz okoljskih spremenljivk
 const dbURI = process.env.MONGODB_URI;
 
