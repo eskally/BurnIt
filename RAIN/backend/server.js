@@ -19,6 +19,9 @@ app.use('/api/users', userRoutes);
 const workoutRoutes = require('./routes/workoutRoutes');
 app.use('/api/workouts', workoutRoutes);
 
+const twoFARoutes = require('./routes/2faRoutes');
+app.use('/api/2fa', twoFARoutes);
+
 
 // Pridobi povezovalni niz iz okoljskih spremenljivk
 const dbURI = process.env.MONGODB_URI;
