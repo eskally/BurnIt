@@ -60,3 +60,5 @@ app.get('/', (req, res) => {
 app.listen(port, () => {
   console.log(`Backend strežnik teče na portu ${port}`);
 });
+
+module.exports = app;
