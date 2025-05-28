@@ -16,6 +16,9 @@ const userRoutes = require('./routes/userRoutes');
 // poveže user routes na pot /api/users
 app.use('/api/users', userRoutes);
 
+const workoutRoutes = require('./routes/workoutRoutes');
+app.use('/api/workouts', workoutRoutes);
+
 
 // Pridobi povezovalni niz iz okoljskih spremenljivk
 const dbURI = process.env.MONGODB_URI;
@@ -57,7 +60,7 @@ app.get('/', (req, res) => {
   res.send('Pozdravljen, Backend deluje!');
 });
 
-app.listen(port, () => {
+app.listen(port, '0.0.0.0', () => {
   console.log(`Backend strežnik teče na portu ${port}`);
 });
 

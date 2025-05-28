@@ -4,8 +4,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import CustomButton from '../../components/CustomButton';
 import { COLORS, SIZES, FONTS } from '../../styles/theme';
+import { connectMQTT, publishMQTT, disconnectMQTT } from '../../services/mqttService';
+import * as Location from 'expo-location';
+import { Pedometer } from 'expo-sensors';
+import { sendWorkoutData } from '../../services/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Funkcija za formatiranje časa
 const formatTime = (totalSeconds) => {
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -13,48 +17,137 @@ const formatTime = (totalSeconds) => {
   return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 };
 
+const haversineDistance = (lat1, lon1, lat2, lon2) => {
+  const toRad = x => x * Math.PI / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2) * Math.sin(dLon/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+};
+
+const estimateCalories = (steps) => Math.round(steps * 0.04);
+
 function WorkoutScreen() {
   const { signOut } = useAuth();
   const [isTracking, setIsTracking] = useState(false);
   const [startTime, setStartTime] = useState(null);
   const [elapsedTime, setElapsedTime] = useState(0);
   const intervalRef = useRef(null);
+  const [location, setLocation] = useState(null);
+  const [prevLocation, setPrevLocation] = useState(null);
+  const [totalDistance, setTotalDistance] = useState(0);
+  const [steps, setSteps] = useState(0);
+  const pedometerSubscription = useRef(null);
+  const [workoutData, setWorkoutData] = useState([]);
 
-  // Zaženemo/ustavimo štoparico
   useEffect(() => {
     if (isTracking) {
-      setStartTime(Date.now() - elapsedTime * 1000); // Upoštevamo prejšnji čas, če nadaljujemo
-      intervalRef.current = setInterval(() => {
-        setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
-      }, 1000);
+      (async () => {
+        let { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert('Napaka', 'Dostop do lokacije ni bil odobren.');
+          return;
+        }
+
+        await connectMQTT();
+
+        pedometerSubscription.current = Pedometer.watchStepCount(result => {
+          setSteps(result.steps);
+        });
+
+        intervalRef.current = setInterval(async () => {
+          setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
+          const loc = await Location.getCurrentPositionAsync({});
+          setLocation(loc.coords);
+
+          if (prevLocation) {
+            const dist = haversineDistance(prevLocation.latitude, prevLocation.longitude, loc.coords.latitude, loc.coords.longitude);
+            setTotalDistance(prev => prev + dist);
+          }
+          setPrevLocation(loc.coords);
+
+          const token = await AsyncStorage.getItem('userToken');
+          if (token) {
+            setWorkoutData(prev => [
+              ...prev,
+              {
+                duration: Math.floor((Date.now() - startTime) / 1000),
+                steps,
+                distance: totalDistance,
+                calories: estimateCalories(steps),
+                gps: { lat: loc.coords.latitude, lon: loc.coords.longitude },
+                timestamp: new Date().toISOString(),
+              }
+            ]);
+          }
+        }, 1000);
+      })();
     } else {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;
-        // Ko ustavimo, bi lahko shranili podatke
-        if (elapsedTime > 0) {
-            console.log(`Workout stopped. Duration: ${formatTime(elapsedTime)}`);
-            // Tukaj bi poslali podatke na strežnik/MQTT
-        }
+        disconnectMQTT();
+      }
+      if (pedometerSubscription.current) {
+        pedometerSubscription.current.remove();
+        pedometerSubscription.current = null;
       }
     }
-    // Počistimo interval ob unmountanju komponente
+
     return () => {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
+        intervalRef.current = null;
       }
+      if (pedometerSubscription.current) {
+        pedometerSubscription.current.remove();
+        pedometerSubscription.current = null;
+      }
+      disconnectMQTT();
     };
-  }, [isTracking, startTime]); // Odvisnosti useEffect
+  }, [isTracking]);
+
+  const sendAllWorkoutData = async () => {
+    const token = await AsyncStorage.getItem('userToken');
+    if (token && workoutData.length > 0) {
+      const totalDuration = workoutData[workoutData.length - 1]?.duration || 0;
+      const totalSteps = steps;
+      const totalCalories = estimateCalories(steps);
+      const lastGPS = workoutData[workoutData.length - 1]?.gps || { lat: 0, lon: 0 };
+
+      const payload = {
+        duration: totalDuration,
+        steps: totalSteps,
+        distance: totalDistance,
+        calories: totalCalories,
+        gps: lastGPS,
+        timestamp: new Date().toISOString()
+      };
+
+      console.log('📦 Pošiljam workout payload:', payload);
+
+      await sendWorkoutData(token, payload);
+      publishMQTT('burnit/workout/data', JSON.stringify({ token, ...payload }));
+      setWorkoutData([]);
+      setTotalDistance(0);
+      setSteps(0);
+    }
+  };
 
   const handleStartStop = () => {
     if (isTracking) {
-      // Ustavimo sledenje
       setIsTracking(false);
+      sendAllWorkoutData();
     } else {
-      // Začnemo sledenje (ali nadaljujemo)
-      setStartTime(Date.now() - elapsedTime * 1000); // Ponastavimo začetni čas relativno na trenutni elapsedTime
+      setStartTime(Date.now() - elapsedTime * 1000);
+      setElapsedTime(0);
+      setWorkoutData([]);
+      setPrevLocation(null);
+      setTotalDistance(0);
+      setSteps(0);
       setIsTracking(true);
-      // Tukaj bi inicializirali GPS sledenje, štetje korakov...
       console.log("Starting workout tracking...");
     }
   };
@@ -72,13 +165,14 @@ function WorkoutScreen() {
         { text: "Ponastavi", onPress: () => {
             setElapsedTime(0);
             setStartTime(null);
+            setWorkoutData([]);
+            setTotalDistance(0);
+            setSteps(0);
             console.log("Workout reset.");
-            // Ponastavi tudi ostale podatke (razdalja, kalorije...)
         }, style: 'destructive'},
       ]
     );
   };
-
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -90,17 +184,16 @@ function WorkoutScreen() {
         </View>
 
         <View style={styles.statsContainer}>
-           {/* Placeholders - tukaj bodo dejanske vrednosti */}
            <View style={styles.statBox}>
-              <Text style={styles.statValue}>0.00</Text>
+              <Text style={styles.statValue}>{totalDistance.toFixed(2)}</Text>
               <Text style={styles.statLabel}>Razdalja (km)</Text>
            </View>
            <View style={styles.statBox}>
-              <Text style={styles.statValue}>0</Text>
+              <Text style={styles.statValue}>{estimateCalories(steps)}</Text>
               <Text style={styles.statLabel}>Kalorije (kcal)</Text>
            </View>
            <View style={styles.statBox}>
-              <Text style={styles.statValue}>0</Text>
+              <Text style={styles.statValue}>{steps}</Text>
               <Text style={styles.statLabel}>Koraki</Text>
            </View>
         </View>
@@ -115,7 +208,7 @@ function WorkoutScreen() {
             title="Ponastavi"
             onPress={handleReset}
             style={styles.resetButton}
-            disabled={elapsedTime === 0 && !isTracking} // Onemogočimo, če ni kaj ponastaviti
+            disabled={elapsedTime === 0 && !isTracking}
           />
         </View>
 
@@ -133,7 +226,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'space-around', // Razporedi elemente po višini
+    justifyContent: 'space-around',
     padding: SIZES.padding,
   },
   title: {
@@ -141,7 +234,7 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     marginBottom: SIZES.padding,
   },
-   timerContainer: {
+  timerContainer: {
     backgroundColor: COLORS.white,
     paddingVertical: SIZES.padding * 1.5,
     paddingHorizontal: SIZES.padding * 2,
@@ -156,55 +249,55 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   timerText: {
-    fontSize: SIZES.h1 * 1.8, // Večja pisava za čas
-    fontWeight: '300', // Tanjša pisava
+    fontSize: SIZES.h1 * 1.8,
+    fontWeight: '300',
     color: COLORS.text,
     letterSpacing: 2,
   },
   statsContainer: {
-      flexDirection: 'row',
-      justifyContent: 'space-around',
-      width: '100%',
-      marginBottom: SIZES.padding * 1.5,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    width: '100%',
+    marginBottom: SIZES.padding * 1.5,
   },
-   statBox: {
-      alignItems: 'center',
-      padding: SIZES.base,
+  statBox: {
+    alignItems: 'center',
+    padding: SIZES.base,
   },
-   statValue: {
-      ...FONTS.h2,
-      color: COLORS.text,
-      marginBottom: SIZES.base / 2,
+  statValue: {
+    ...FONTS.h2,
+    color: COLORS.text,
+    marginBottom: SIZES.base / 2,
   },
   statLabel: {
-      ...FONTS.body,
-      color: COLORS.textLight,
-      fontSize: SIZES.font * 0.9,
+    ...FONTS.body,
+    color: COLORS.textLight,
+    fontSize: SIZES.font * 0.9,
   },
   buttonContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-evenly', // Gumbi narazen
+    justifyContent: 'space-evenly',
     width: '100%',
     marginBottom: SIZES.padding,
   },
   startButton: {
-    backgroundColor: COLORS.accent, // Zelena za start
-    flex: 1, // Da zavzame prostor
+    backgroundColor: COLORS.accent,
+    flex: 1,
     marginHorizontal: SIZES.base,
   },
   stopButton: {
-    backgroundColor: COLORS.error, // Rdeča za stop
-     flex: 1,
+    backgroundColor: COLORS.error,
+    flex: 1,
     marginHorizontal: SIZES.base,
   },
   resetButton: {
-    backgroundColor: COLORS.secondary, // Rumena za reset
+    backgroundColor: COLORS.secondary,
     flex: 1,
     marginHorizontal: SIZES.base,
   },
   logoutButton: {
     backgroundColor: COLORS.textLight,
-    position: 'absolute', // Postavimo ga spodaj
+    position: 'absolute',
     bottom: SIZES.padding,
     width: '80%',
   },
