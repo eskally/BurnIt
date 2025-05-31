@@ -31,6 +31,16 @@ router.post('/start', authMiddleware, async (req, res) => {
   res.json({ token: sessionToken }); // <-- Vrni kot 'token'
 });
 
+// Dodaj authMiddleware če še ni dodan
+router.get('/hasPending', authMiddleware, async (req, res) => {
+  const session = await TwoFA.findOne({
+    userId: req.user.id,
+    status: 'pending'
+  }).sort({ createdAt: -1 });
+
+  res.json({ pending: !!session });
+});
+
 // 🔸 GET STATUS OF 2FA
 router.get('/status', async (req, res) => {
   const { token } = req.query;
@@ -51,4 +61,22 @@ router.post('/verify', async (req, res) => {
   res.json({ message: `2FA ${session.status}` });
 });
 
+// 🔸 CANCEL 2FA SESSION
+router.post('/cancel', async (req, res) => {
+  const { token } = req.body;
+  const session = await TwoFA.findOne({ sessionToken: token });
+  if (!session) return res.status(404).json({ message: 'Ne obstaja seja' });
+
+  session.status = 'expired';
+  await session.save();
+
+  res.json({ message: '2FA seja preklicana' });
+});
+
+
+router.get('/latest-pending', async (req, res) => {
+  const session = await TwoFA.findOne({ status: 'pending' }).sort({ createdAt: -1 });
+  if (!session) return res.status(404).json({ message: 'Ni aktivnih sej' });
+  res.json({ token: session.sessionToken });
+});
 module.exports = router;

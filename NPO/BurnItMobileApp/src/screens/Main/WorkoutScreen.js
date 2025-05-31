@@ -9,7 +9,8 @@ import * as Location from 'expo-location';
 import { Pedometer } from 'expo-sensors';
 import { sendWorkoutData } from '../../services/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useNavigation } from '@react-navigation/native'; 
+import { useNavigation } from '@react-navigation/native';
+import { LOCAL_IP } from '@env';
 
 
 const formatTime = (totalSeconds) => {
@@ -24,7 +25,7 @@ const haversineDistance = (lat1, lon1, lat2, lon2) => {
   const R = 6371;
   const dLat = toRad(lat2 - lat1);
   const dLon = toRad(lon2 - lon1);
-  const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2) * Math.sin(dLon/2);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 };
@@ -44,7 +45,42 @@ function WorkoutScreen() {
   const pedometerSubscription = useRef(null);
   const [workoutData, setWorkoutData] = useState([]);
   const navigation = useNavigation();
-  const sessionToken = 'FAKE_SESSION_TOKEN'; // TODO: pridobi pravi token iz backend/login
+  const [sessionToken, setSessionToken] = useState('');
+  const [is2FAAvailable, setIs2FAAvailable] = useState(false);
+
+  useEffect(() => {
+    // Funkcija za pridobitev sessionToken iz AsyncStorage
+    const fetchSessionToken = async () => {
+      const token = await AsyncStorage.getItem('sessionToken');
+      if (token) {
+        setSessionToken(token);
+      }
+    };
+
+    // Funkcija za preverjanje ali ima uporabnik pending 2FA sejo
+    const checkPending2FA = async () => {
+      try {
+        const token = await AsyncStorage.getItem('userToken');
+        if (!token) return;
+
+        const response = await fetch(`http://${LOCAL_IP}:5001/api/2fa/hasPending`, {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
+
+        const result = await response.json();
+        setIs2FAAvailable(result.pending);
+      } catch (error) {
+        console.error('Napaka pri preverjanju 2FA:', error);
+      }
+    };
+
+    fetchSessionToken();
+    checkPending2FA();
+    const interval = setInterval(checkPending2FA, 5000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     if (isTracking) {
@@ -158,22 +194,24 @@ function WorkoutScreen() {
 
   const handleReset = () => {
     if (isTracking) {
-        Alert.alert("Opozorilo", "Najprej ustavite vadbo, preden jo ponastavite.");
-        return;
+      Alert.alert("Opozorilo", "Najprej ustavite vadbo, preden jo ponastavite.");
+      return;
     }
     Alert.alert(
       "Ponastavi vadbo?",
       "Ali ste prepričani, da želite ponastaviti čas in podatke?",
       [
         { text: "Prekliči", style: "cancel" },
-        { text: "Ponastavi", onPress: () => {
+        {
+          text: "Ponastavi", onPress: () => {
             setElapsedTime(0);
             setStartTime(null);
             setWorkoutData([]);
             setTotalDistance(0);
             setSteps(0);
             console.log("Workout reset.");
-        }, style: 'destructive'},
+          }, style: 'destructive'
+        },
       ]
     );
   };
@@ -188,18 +226,18 @@ function WorkoutScreen() {
         </View>
 
         <View style={styles.statsContainer}>
-           <View style={styles.statBox}>
-              <Text style={styles.statValue}>{totalDistance.toFixed(2)}</Text>
-              <Text style={styles.statLabel}>Razdalja (km)</Text>
-           </View>
-           <View style={styles.statBox}>
-              <Text style={styles.statValue}>{estimateCalories(steps)}</Text>
-              <Text style={styles.statLabel}>Kalorije (kcal)</Text>
-           </View>
-           <View style={styles.statBox}>
-              <Text style={styles.statValue}>{steps}</Text>
-              <Text style={styles.statLabel}>Koraki</Text>
-           </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statValue}>{totalDistance.toFixed(2)}</Text>
+            <Text style={styles.statLabel}>Razdalja (km)</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statValue}>{estimateCalories(steps)}</Text>
+            <Text style={styles.statLabel}>Kalorije (kcal)</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statValue}>{steps}</Text>
+            <Text style={styles.statLabel}>Koraki</Text>
+          </View>
         </View>
 
         <View style={styles.buttonContainer}>
@@ -208,7 +246,7 @@ function WorkoutScreen() {
             onPress={handleStartStop}
             style={isTracking ? styles.stopButton : styles.startButton}
           />
-           <CustomButton
+          <CustomButton
             title="Ponastavi"
             onPress={handleReset}
             style={styles.resetButton}
@@ -218,13 +256,15 @@ function WorkoutScreen() {
 
         <CustomButton title="Odjava" onPress={signOut} style={styles.logoutButton} />
       </View>
-      <View style={styles.topRightButton}>
-  <CustomButton
-    title="2FA"
-    onPress={() => navigation.navigate('FaceVerifyScreen', { sessionToken })}
-    style={styles.twoFaButton}
-  />
-</View>
+      {is2FAAvailable && ( // <-- prikazuj gumb samo če je pending true
+        <View style={styles.topRightButton}>
+          <CustomButton
+            title="2FA"
+            onPress={() => navigation.navigate('FaceVerifyScreen', { sessionToken })}
+            style={styles.twoFaButton}
+          />
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -313,17 +353,17 @@ const styles = StyleSheet.create({
     width: '80%',
   },
   topRightButton: {
-  position: 'absolute',
-  top: SIZES.padding,
-  right: SIZES.padding,
-  zIndex: 10,
-},
-twoFaButton: {
-  backgroundColor: COLORS.primary,
-  paddingHorizontal: 12,
-  paddingVertical: 6,
-  borderRadius: 8,
-},
+    position: 'absolute',
+    top: SIZES.padding,
+    right: SIZES.padding,
+    zIndex: 10,
+  },
+  twoFaButton: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
 });
 
 export default WorkoutScreen;

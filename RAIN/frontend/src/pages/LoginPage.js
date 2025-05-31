@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Form, Button, Container, Row, Col, Alert, Card, Spinner } from 'react-bootstrap';
@@ -10,7 +10,19 @@ function LoginPage({ setToken }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [awaiting2FA, setAwaiting2FA] = useState(false);
+  const [sessionToken, setSessionToken] = useState('');
   const navigate = useNavigate();
+
+  useEffect(() => {
+    return () => {
+      // Cleanup: prekliči 2FA sejo če še čaka
+      if (awaiting2FA && sessionToken) {
+        axios.post(`${API_BASE_URL}/api/2fa/cancel`, { token: sessionToken })
+          .then(() => console.log('2FA seja preklicana.'))
+          .catch(err => console.error('Napaka pri preklicu 2FA:', err));
+      }
+    };
+  }, [awaiting2FA, sessionToken]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -23,22 +35,19 @@ function LoginPage({ setToken }) {
 
     try {
       const loginRes = await axios.post(`${API_BASE_URL}/api/users/login`, formData);
-      console.log("Login response:", loginRes.data);
       const { token, user } = loginRes.data;
-      const userId = user?.id; // <-- popravi iz _id na id
+      const userId = user?.id;
 
       if (!token || !userId) throw new Error('Manjka token ali userId v odgovoru.');
 
-      // Pošlji zahtevo za začetek 2FA seje
       const startRes = await axios.post(
         `${API_BASE_URL}/api/2fa/start`,
         {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      const sessionToken = startRes.data.token; // <-- točno tako!
-      console.log("2FA sessionToken:", sessionToken); // Dodaj za debug
-
+      const sessionToken = startRes.data.token;
+      setSessionToken(sessionToken);
       setAwaiting2FA(true);
 
       const pollInterval = setInterval(async () => {
