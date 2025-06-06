@@ -73,7 +73,7 @@ export default function FaceVerifyScreen({ route, navigation }) {
 
       if (result.success) {
         Alert.alert("Uspeh", "Prepoznava uspešna. Prijavljate se...");
-        navigation.navigate("HomePage");
+        navigation.navigate("Workout");
       } else {
         Alert.alert("Napaka", result.message || "Obraz ni prepoznan.");
       }
