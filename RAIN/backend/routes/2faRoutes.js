@@ -2,8 +2,9 @@ const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
 const TwoFA = require('../models/TwoFA');
-const User = require('../models/User'); // Dodaj na vrh, če še ni
-const crypto = require('crypto'); // Dodaj na vrh, če še ni
+const User = require('../models/User'); 
+const crypto = require('crypto'); 
+const axios = require('axios');
 
 // Middleware za preverjanje JWT
 function authMiddleware(req, res, next) {
@@ -21,7 +22,9 @@ function authMiddleware(req, res, next) {
 
 // 🔸 START 2FA SESSION
 router.post('/start', authMiddleware, async (req, res) => {
-  const sessionToken = crypto.randomUUID(); // <-- Ustvari sessionToken
+  const sessionToken = crypto.randomUUID();
+
+  // 1. Ustvari novo 2FA sejo
   await TwoFA.create({
     userId: req.user.id,
     sessionToken,
@@ -29,7 +32,39 @@ router.post('/start', authMiddleware, async (req, res) => {
     createdAt: new Date()
   });
 
-  res.json({ token: sessionToken }); // <-- Vrni kot 'token'
+  // 2. Pridobi uporabnika z expoPushToken
+  const user = await User.findById(req.user.id);
+  if (!user || !user.expoPushToken) {
+    console.warn('⚠️ Uporabnik nima Expo push tokena');
+    return res.status(200).json({ token: sessionToken, pushSent: false });
+  }
+
+  // 3. Pripravi in pošlji push notification
+  const message = {
+    to: user.expoPushToken,
+    title: 'Potrdi prijavo',
+    body: 'Tapni za preverjanje obraza',
+    data: {
+      screen: 'FaceVerifyScreen',
+      sessionToken: sessionToken
+    }
+  };
+
+  try {
+    const pushResponse = await axios.post('https://exp.host/--/api/v2/push/send', message, {
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      }
+    });
+
+    console.log(' Push notification poslana:', pushResponse.data);
+
+    res.json({ token: sessionToken, pushSent: true });
+  } catch (error) {
+    console.error(' Napaka pri pošiljanju push:', error.response?.data || error.message);
+    res.json({ token: sessionToken, pushSent: false });
+  }
 });
 
 // Dodaj authMiddleware če še ni dodan
@@ -39,10 +74,10 @@ router.get('/hasPending', authMiddleware, async (req, res) => {
     status: 'pending'
   }).sort({ createdAt: -1 });
 
-  console.log('API /hasPending:', {
-    pending: !!session,
-    sessionToken: session ? session.sessionToken : null
-  });
+  // console.log('API /hasPending:', {
+  //   pending: !!session,
+  //   sessionToken: session ? session.sessionToken : null
+  // });
 
   res.json({
     pending: !!session,
@@ -50,7 +85,7 @@ router.get('/hasPending', authMiddleware, async (req, res) => {
   });
 });
 
-// 🔸 GET STATUS OF 2FA
+// GET STATUS OF 2FA
 router.get('/status', async (req, res) => {
   const { token } = req.query;
   const session = await TwoFA.findOne({ sessionToken: token });
@@ -58,7 +93,7 @@ router.get('/status', async (req, res) => {
   res.json({ status: session.status });
 });
 
-// 🔸 VERIFY FROM MOBILE (success/fail)
+// VERIFY FROM MOBILE (success/fail)
 router.post('/verify', async (req, res) => {
   const { token, success } = req.body;
   const session = await TwoFA.findOne({ sessionToken: token });
@@ -70,7 +105,7 @@ router.post('/verify', async (req, res) => {
   res.json({ message: `2FA ${session.status}` });
 });
 
-// 🔸 CANCEL 2FA SESSION
+// CANCEL 2FA SESSION
 router.post('/cancel', async (req, res) => {
   const { token } = req.body;
   const session = await TwoFA.findOne({ sessionToken: token });
@@ -103,5 +138,7 @@ router.get('/session-info', async (req, res) => {
   if (!user) return res.status(404).json({ message: 'Uporabnik ne obstaja' });
   res.json({ userId: user._id, name: user.name });
 });
+
+
 
 module.exports = router;

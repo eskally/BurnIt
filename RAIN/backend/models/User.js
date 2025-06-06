@@ -10,16 +10,19 @@ const userSchema = new mongoose.Schema({
     email: {
         type: String,
         required: [true, 'Prosimo, vnesite email'],
-        unique: true, // da je vsak email unikaten
-        lowercase: true, // Shrani email kot mala črke
+        unique: true,
+        lowercase: true,
         match: [/\S+@\S+\.\S+/, 'Prosimo, vnesite veljaven email naslov'] 
     },
     password: {
         type: String,
         required: [true, 'Prosimo, vnesite geslo'],
-        minlength: [6, 'Geslo mora imeti vsaj 6 znakov'] // Osnovna validacija dolžine
+        minlength: [6, 'Geslo mora imeti vsaj 6 znakov']
     },
-    // createdAt za sledenje
+    expoPushToken: {
+        type: String,
+        default: null
+    },
     createdAt: {
         type: Date,
         default: Date.now

@@ -11,10 +11,10 @@ app = Flask(__name__)
 # Naloži treniran model
 model = TFSMLayer("model_tf", call_endpoint="serving_default")
 
-# Razredi (mora ustrezati razporeditvi map v processed/)
+# Razredi
 CLASS_NAMES = ['ela', 'katja']
 
-# URL tvojega backend API-ja (2FA)
+# URL backend API-ja (2FA)
 BACKEND_VERIFY_URL = "http://backend:5000/api/2fa/verify"
 
 def preprocess_image(image_bytes):

@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "BurnIt",
-    "slug": "BurnItMobileApp",
+    "slug": "burnit",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -27,13 +27,22 @@
         "backgroundColor": "#FFFFFF"
       },
       "package": "com.yourdomain.burnit",
-      "permissions": ["CAMERA"]
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-image-picker"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "9c7746e1-c1e1-4947-ab63-547a04dcb404"
+      }
+    },
+    "owner": "eskally"
   }
 }

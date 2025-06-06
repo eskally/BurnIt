@@ -67,7 +67,7 @@ function WorkoutScreen() {
         if (result.pending && result.sessionToken) {
           setSessionToken(result.sessionToken);
           await AsyncStorage.setItem('sessionToken', result.sessionToken);
-          console.log("💾 Pravi sessionToken (UUID) shranjen:", result.sessionToken);
+          console.log("Pravi sessionToken (UUID) shranjen:", result.sessionToken);
         } else {
           setSessionToken('');
           await AsyncStorage.removeItem('sessionToken');
@@ -176,7 +176,7 @@ function WorkoutScreen() {
         timestamp: new Date().toISOString()
       };
 
-      console.log('📦 Pošiljam workout payload:', payload);
+      console.log('Pošiljam workout payload:', payload);
 
       await sendWorkoutData(token, payload);
       publishMQTT('burnit/workout/data', JSON.stringify({ token, ...payload }));
