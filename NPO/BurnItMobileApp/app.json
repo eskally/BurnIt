@@ -16,19 +16,33 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.yourdomain.burnit"
+      "bundleIdentifier": "com.yourdomain.burnit",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Aplikacija potrebuje dostop do kamere za preverjanje obraza."
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
       },
-      "package": "com.yourdomain.burnit" 
+      "package": "com.yourdomain.burnit",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": [ 
-    ]
+    "plugins": [
+      "expo-image-picker"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "9c7746e1-c1e1-4947-ab63-547a04dcb404"
+      }
+    },
+    "owner": "eskally"
   }
 }
