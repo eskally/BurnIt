@@ -1,24 +1,62 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Container, Card, ListGroup, Row, Col } from 'react-bootstrap';
-import { MapContainer, TileLayer, Polyline } from 'react-leaflet';
+import { MapContainer, TileLayer, Polyline, Marker, Popup } from 'react-leaflet';
+import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
+// Marker ikone (popravi za leaflet 1.7+)
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+});
+
 const WorkoutMap = ({ route }) => {
-  if (!route || route.length === 0) return <div>Ni GPS poti.</div>;
-  const positions = route.map(p => [p.lat, p.lon]);
+  // Če ni podatkov, prikaži privzeto lokacijo (npr. Maribor)
+  const defaultPos = [46.5547, 15.6459];
+
+  if (!route || route.length === 0) {
+    return (
+      <MapContainer center={defaultPos} zoom={7} style={{ height: 200, width: '100%' }}>
+        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+      </MapContainer>
+    );
+  }
+
+  // Filtriraj unikatne točke
+  const uniquePoints = route.filter(
+    (p, i, arr) =>
+      arr.findIndex(q => q.lat === p.lat && q.lon === p.lon) === i
+  );
+
+  if (uniquePoints.length === 1) {
+    const pos = [uniquePoints[0].lat, uniquePoints[0].lon];
+    return (
+      <MapContainer center={pos} zoom={16} style={{ height: 200, width: '100%' }}>
+        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        <Marker position={pos}>
+          <Popup>Začetna/Končna lokacija</Popup>
+        </Marker>
+      </MapContainer>
+    );
+  }
+
+  // Če sta vsaj dve različni točki, nariši črto med prvo in zadnjo
+  const start = [uniquePoints[0].lat, uniquePoints[0].lon];
+  const end = [uniquePoints[uniquePoints.length - 1].lat, uniquePoints[uniquePoints.length - 1].lon];
+  const positions = [start, end];
+
   return (
-    <MapContainer
-      center={positions[0]}
-      zoom={16}
-      style={{ height: 200, width: '100%' }}
-      scrollWheelZoom={false}
-      dragging={false}
-      doubleClickZoom={false}
-      zoomControl={false}
-      attributionControl={false}
-    >
+    <MapContainer center={start} zoom={16} style={{ height: 200, width: '100%' }}>
       <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+      <Marker position={start}>
+        <Popup>Začetek</Popup>
+      </Marker>
+      <Marker position={end}>
+        <Popup>Konec</Popup>
+      </Marker>
       <Polyline positions={positions} color="red" />
     </MapContainer>
   );
@@ -58,8 +96,8 @@ const WorkoutsPage = () => {
                   <ListGroup.Item>Razdalja: {w.distance} km</ListGroup.Item>
                   <ListGroup.Item>Kalorije: {w.calories}</ListGroup.Item>
                   <ListGroup.Item>
-                    GPS: {(w.gps && typeof w.gps.lat !== 'undefined' && typeof w.gps.lon !== 'undefined')
-                      ? `${w.gps.lat}, ${w.gps.lon}`
+                    GPS: {(w.route && w.route.length > 0)
+                      ? `${w.route[0].lat}, ${w.route[0].lon}`
                       : 'Ni podatka'}
                   </ListGroup.Item>
                 </ListGroup>

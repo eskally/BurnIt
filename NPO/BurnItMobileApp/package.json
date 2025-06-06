@@ -17,6 +17,7 @@
     "events": "^3.3.0",
     "expo": "^53.0.0",
     "expo-constants": "~17.1.6",
+    "expo-dev-client": "~5.2.0",
     "expo-location": "~18.1.5",
     "expo-sensors": "~14.1.4",
     "expo-status-bar": "~2.2.3",
@@ -34,10 +35,10 @@
     "react-native-screens": "~4.10.0",
     "react-native-url-polyfill": "^2.0.0",
     "react-native-web": "^0.20.0",
+    "recharts": "^2.15.3",
     "stream-browserify": "^3.0.0",
     "url": "^0.11.4",
-    "util": "^0.12.5",
-    "expo-dev-client": "~5.2.0"
+    "util": "^0.12.5"
   },
   "devDependencies": {
     "@babel/core": "^7.20.0",
