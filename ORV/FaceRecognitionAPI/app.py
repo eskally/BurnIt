@@ -60,6 +60,28 @@ def verify_face():
         print(f"Confidence: {confidence}, pogoj za 2FA: {confidence >= 0.8}")
 
         if confidence >= 0.8:
+            # Pridobi ime uporabnika iz sessionToken
+            session_info_url = f"http://backend:5000/api/2fa/session-info?token={session_token}"
+            session_info_resp = requests.get(session_info_url)
+            if session_info_resp.status_code != 200:
+                return jsonify({
+                    "success": False,
+                    "message": "2FA seja ne obstaja ali je potekla."
+                }), 400
+
+            user_info = session_info_resp.json()
+            user_name = user_info.get("name")
+
+            print(f"Prepoznan label: {label}, uporabnik iz seje: {user_name}")
+
+            if label != user_name:
+                return jsonify({
+                    "success": False,
+                    "label": label,
+                    "confidence": float(confidence),
+                    "message": "Prepoznani obraz ne ustreza uporabniku s to 2FA sejo."
+                }), 403
+
             # Pošlji potrditveni zahtevek na 2FA backend
             response = requests.post(BACKEND_VERIFY_URL, json={
                 "token": session_token,

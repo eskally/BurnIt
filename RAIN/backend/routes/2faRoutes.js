@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const jwt = require('jsonwebtoken');
 const TwoFA = require('../models/TwoFA');
+const User = require('../models/User'); // Dodaj na vrh, če še ni
 const crypto = require('crypto'); // Dodaj na vrh, če še ni
 
 // Middleware za preverjanje JWT
@@ -92,4 +93,15 @@ router.get('/latest-pending', authMiddleware, async (req, res) => {
   if (!session) return res.status(404).json({ message: 'Ni aktivnih sej' });
   res.json({ sessionToken: session.sessionToken });
 });
+
+// Dobi informacije o seji
+router.get('/session-info', async (req, res) => {
+  const { token } = req.query;
+  const session = await TwoFA.findOne({ sessionToken: token });
+  if (!session) return res.status(404).json({ message: '2FA seja ne obstaja' });
+  const user = await User.findById(session.userId);
+  if (!user) return res.status(404).json({ message: 'Uporabnik ne obstaja' });
+  res.json({ userId: user._id, name: user.name });
+});
+
 module.exports = router;
