@@ -15,11 +15,11 @@ model = TFSMLayer("model_tf", call_endpoint="serving_default")
 CLASS_NAMES = ['ela', 'katja']
 
 # URL tvojega backend API-ja (2FA)
-BACKEND_VERIFY_URL = "http://localhost:5001/api/2fa/verify"
+BACKEND_VERIFY_URL = "http://backend:5000/api/2fa/verify"
 
 def preprocess_image(image_bytes):
     img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    img = img.resize((224, 224))  # ali druga velikost glede na model
+    img = img.resize((128, 128))  
     img_array = np.array(img) / 255.0  # normalizacija
     return np.expand_dims(img_array, axis=0)
 
@@ -33,6 +33,9 @@ def health_check():
 
 @app.route('/api/orv/verify', methods=['POST'])
 def verify_face():
+    print(">>> ZAČETEK verify_face() <<<", flush=True)
+    print("request.files pred pogojem:", request.files, flush=True)
+    print("request.form pred pogojem:", request.form, flush=True)
     if 'image' not in request.files or 'sessionToken' not in request.form:
         return jsonify({ "success": False, "message": "Slika ali sessionToken manjka." }), 400
 
@@ -41,25 +44,28 @@ def verify_face():
 
     try:
         print("Prejem slike in sessionToken:", image_file, session_token)
+        print("Content-Type:", image_file.content_type)
         image_data = image_file.read()
         print("Velikost slike (bytes):", len(image_data))
         input_tensor = preprocess_image(image_data)
         print("Oblika input_tensor:", input_tensor.shape)
-        predictions = model.predict(input_tensor)
+        predictions = model(input_tensor)
         print("Predictions:", predictions)
-        predicted_index = np.argmax(predictions[0])
-        confidence = predictions[0][predicted_index]
+        output = predictions['output_0'].numpy()
+        predicted_index = np.argmax(output[0])
+        confidence = output[0][predicted_index]
         label = CLASS_NAMES[predicted_index]
 
         print(f"Prepoznan obraz: {label} (zaupanje: {confidence:.2f})")
+        print(f"Confidence: {confidence}, pogoj za 2FA: {confidence >= 0.8}")
 
         if confidence >= 0.8:
             # Pošlji potrditveni zahtevek na 2FA backend
             response = requests.post(BACKEND_VERIFY_URL, json={
                 "token": session_token,
-                "user": label
+                "success": True
             })
-
+            print("2FA backend response:", response.status_code, response.text)
             if response.status_code == 200:
                 return jsonify({
                     "success": True,
@@ -84,6 +90,8 @@ def verify_face():
 
     except Exception as e:
         print("Napaka pri obdelavi slike:", e)
+        print("request.files:", request.files)
+        print("request.form:", request.form)
         return jsonify({ "success": False, "message": "Napaka pri obdelavi slike." }), 500
 
 if __name__ == '__main__':

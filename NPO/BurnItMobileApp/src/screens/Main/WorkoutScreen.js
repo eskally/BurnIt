@@ -49,34 +49,44 @@ function WorkoutScreen() {
   const [is2FAAvailable, setIs2FAAvailable] = useState(false);
 
   useEffect(() => {
-    // Funkcija za pridobitev sessionToken iz AsyncStorage
-    const fetchSessionToken = async () => {
-      const token = await AsyncStorage.getItem('sessionToken');
-      if (token) {
-        setSessionToken(token);
-      }
-    };
-
-    // Funkcija za preverjanje ali ima uporabnik pending 2FA sejo
+    // Preveri ali ima uporabnik pending 2FA sejo in shrani sessionToken
     const checkPending2FA = async () => {
       try {
-        const token = await AsyncStorage.getItem('userToken');
-        if (!token) return;
+        const userToken = await AsyncStorage.getItem('userToken');
+        if (!userToken) return;
 
         const response = await fetch(`http://${LOCAL_IP}:5001/api/2fa/hasPending`, {
           headers: {
-            Authorization: `Bearer ${token}`
+            Authorization: `Bearer ${userToken}`
           }
         });
 
         const result = await response.json();
         setIs2FAAvailable(result.pending);
+
+        if (result.pending && result.sessionToken) {
+          setSessionToken(result.sessionToken);
+          await AsyncStorage.setItem('sessionToken', result.sessionToken);
+          console.log("💾 Pravi sessionToken (UUID) shranjen:", result.sessionToken);
+        } else {
+          setSessionToken('');
+          await AsyncStorage.removeItem('sessionToken');
+        }
       } catch (error) {
+        setSessionToken('');
+        setIs2FAAvailable(false);
+        await AsyncStorage.removeItem('sessionToken');
         console.error('Napaka pri preverjanju 2FA:', error);
       }
     };
 
-    fetchSessionToken();
+    // Ob zagonu preberi sessionToken iz AsyncStorage (če obstaja)
+    (async () => {
+      const token = await AsyncStorage.getItem('sessionToken');
+      console.log("Prebran sessionToken iz AsyncStorage:", token);
+      if (token) setSessionToken(token);
+    })();
+
     checkPending2FA();
     const interval = setInterval(checkPending2FA, 5000);
     return () => clearInterval(interval);
@@ -260,7 +270,10 @@ function WorkoutScreen() {
         <View style={styles.topRightButton}>
           <CustomButton
             title="2FA"
-            onPress={() => navigation.navigate('FaceVerifyScreen', { sessionToken })}
+            onPress={() => {
+              console.log("SessionToken pred navigacijo:", sessionToken);
+              navigation.navigate('FaceVerifyScreen', { sessionToken });
+            }}
             style={styles.twoFaButton}
           />
         </View>

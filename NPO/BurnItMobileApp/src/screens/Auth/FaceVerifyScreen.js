@@ -37,6 +37,7 @@ export default function FaceVerifyScreen({ route, navigation }) {
       if (!result.canceled && result.assets?.length > 0) {
         const asset = result.assets[0];
         setImageUri(asset.uri);
+        console.log("Pošiljam sliko z uri:", asset.uri);
         verifyFace(asset.uri);
       } else {
         Alert.alert("Napaka", "Zajem slike preklican ali neuspešen.");
@@ -57,13 +58,14 @@ export default function FaceVerifyScreen({ route, navigation }) {
         name: 'face.jpg',
       });
       formData.append('sessionToken', sessionToken);
+      console.log("SessionToken:", sessionToken);
+
+      console.log("Pošiljam sliko z uri:", uri);
 
       const res = await fetch(`http://${LOCAL_IP}:5003/api/orv/verify`, {
         method: 'POST',
         body: formData,
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
+        
       });
 
       const result = await res.json();

@@ -1,16 +1,14 @@
 import cv2
 import numpy as np
-import tensorflow as tf
-from tensorflow.keras.models import load_model
-import os
+from keras.layers import TFSMLayer
 
 # Parametri
 IMG_SIZE = 128
-MODEL_PATH = "custom_face_recognition_model.h5"
-CLASS_NAMES = ['ela', 'katja']  # vrstni red kot v augmented/ mapi!
+MODEL_PATH = "model_tf"
+CLASS_NAMES = ['ela', 'katja']
 
-# Naloži model
-model = load_model(MODEL_PATH)
+# Naloži SavedModel kot TFSMLayer
+model = TFSMLayer(MODEL_PATH, call_endpoint="serving_default")
 
 # Odpri kamero
 cap = cv2.VideoCapture(0)
@@ -22,16 +20,17 @@ while True:
     if not ret:
         break
 
-    # Zmanjšaj velikost in pripravi sliko za model
+    # Pripravi sliko
     img_resized = cv2.resize(frame, (IMG_SIZE, IMG_SIZE))
-    img_array = np.expand_dims(img_resized, axis=0) / 255.0  # normalizacija
+    img_array = np.expand_dims(img_resized, axis=0) / 255.0
 
-    # Napoved
-    predictions = model.predict(img_array)
+    # Napoved (TFSMLayer je klicljiv kot funkcija)
+    predictions = model(img_array)
+    print("Napovedi (verjetnosti):", predictions)
     predicted_class = CLASS_NAMES[np.argmax(predictions)]
 
     # Prikaži napoved na sliki
-    cv2.putText(frame, f"Prepoznano: {predicted_class}", (10, 30), 
+    cv2.putText(frame, f"Prepoznano: {predicted_class}", (10, 30),
                 cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
 
     cv2.imshow("Prepoznavanje osebe", frame)

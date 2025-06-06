@@ -38,7 +38,15 @@ router.get('/hasPending', authMiddleware, async (req, res) => {
     status: 'pending'
   }).sort({ createdAt: -1 });
 
-  res.json({ pending: !!session });
+  console.log('API /hasPending:', {
+    pending: !!session,
+    sessionToken: session ? session.sessionToken : null
+  });
+
+  res.json({
+    pending: !!session,
+    sessionToken: session ? session.sessionToken : null
+  });
 });
 
 // 🔸 GET STATUS OF 2FA
@@ -74,9 +82,14 @@ router.post('/cancel', async (req, res) => {
 });
 
 
-router.get('/latest-pending', async (req, res) => {
-  const session = await TwoFA.findOne({ status: 'pending' }).sort({ createdAt: -1 });
+// Vrni sessionToken zadnje pending seje za prijavljenega uporabnika
+router.get('/latest-pending', authMiddleware, async (req, res) => {
+  const session = await TwoFA.findOne({
+    userId: req.user.id,
+    status: 'pending'
+  }).sort({ createdAt: -1 });
+
   if (!session) return res.status(404).json({ message: 'Ni aktivnih sej' });
-  res.json({ token: session.sessionToken });
+  res.json({ sessionToken: session.sessionToken });
 });
 module.exports = router;
