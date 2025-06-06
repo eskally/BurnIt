@@ -11,6 +11,8 @@ import RegisterScreen from '../screens/Auth/RegisterScreen';
 import WorkoutScreen from '../screens/Main/WorkoutScreen';
 import AnimatedLoading from '../components/AnimatedLoading'; // Tvoja animirana komponenta
 import { COLORS } from '../styles/theme';
+import FaceVerifyScreen from '../screens/Auth/FaceVerifyScreen'; // Tvoja komponenta za 2FA preverjanje
+
 
 const Stack = createNativeStackNavigator();
 
@@ -37,6 +39,7 @@ const MainStack = () => (
       options={{ title: 'BurnIt Vadba' }}
     />
     {/* Drugi zasloni */}
+    <Stack.Screen name="FaceVerifyScreen" component={FaceVerifyScreen} options={{ title: "2FA Preverjanje" }} />
   </Stack.Navigator>
 );
 

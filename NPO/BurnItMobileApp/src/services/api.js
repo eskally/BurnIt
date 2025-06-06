@@ -18,3 +18,33 @@ export const sendWorkoutData = async (token, workout) => {
     throw err;
   }
 };
+
+const ORV_API = "http://localhost:5003";  // Docker ORV API
+const RAIN_API = "http://localhost:5001"; // Backend API
+
+export const verifyFaceWithORV = async (imagePickerResult) => {
+  const formData = new FormData();
+  formData.append("image", {
+    uri: imagePickerResult.uri,
+    name: "photo.jpg",
+    type: "image/jpeg"
+  });
+
+  const res = await fetch(`${ORV_API}/api/orv/verify`, {
+    method: 'POST',
+    body: formData,
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+
+  return res.json();
+};
+
+export const confirm2FASession = async (sessionToken, success) => {
+  const res = await fetch(`${RAIN_API}/api/2fa/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: sessionToken, success }),
+  });
+
+  return res.json();
+};
