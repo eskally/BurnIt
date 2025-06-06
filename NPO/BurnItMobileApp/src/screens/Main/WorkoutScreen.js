@@ -9,6 +9,9 @@ import * as Location from 'expo-location';
 import { Pedometer } from 'expo-sensors';
 import { sendWorkoutData } from '../../services/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useNavigation } from '@react-navigation/native';
+import { LOCAL_IP } from '@env';
+
 
 const formatTime = (totalSeconds) => {
   const hours = Math.floor(totalSeconds / 3600);
@@ -22,7 +25,7 @@ const haversineDistance = (lat1, lon1, lat2, lon2) => {
   const R = 6371;
   const dLat = toRad(lat2 - lat1);
   const dLon = toRad(lon2 - lon1);
-  const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon/2) * Math.sin(dLon/2);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 };
@@ -73,6 +76,54 @@ function WorkoutScreen() {
       if (pedometerSub) pedometerSub.remove();
     };
   }, [isTracking]);
+  const [workoutData, setWorkoutData] = useState([]);
+  const navigation = useNavigation();
+  const [sessionToken, setSessionToken] = useState('');
+  const [is2FAAvailable, setIs2FAAvailable] = useState(false);
+
+  useEffect(() => {
+    // Preveri ali ima uporabnik pending 2FA sejo in shrani sessionToken
+    const checkPending2FA = async () => {
+      try {
+        const userToken = await AsyncStorage.getItem('userToken');
+        if (!userToken) return;
+
+        const response = await fetch(`http://${LOCAL_IP}:5001/api/2fa/hasPending`, {
+          headers: {
+            Authorization: `Bearer ${userToken}`
+          }
+        });
+
+        const result = await response.json();
+        setIs2FAAvailable(result.pending);
+
+        if (result.pending && result.sessionToken) {
+          setSessionToken(result.sessionToken);
+          await AsyncStorage.setItem('sessionToken', result.sessionToken);
+          console.log("Pravi sessionToken (UUID) shranjen:", result.sessionToken);
+        } else {
+          setSessionToken('');
+          await AsyncStorage.removeItem('sessionToken');
+        }
+      } catch (error) {
+        setSessionToken('');
+        setIs2FAAvailable(false);
+        await AsyncStorage.removeItem('sessionToken');
+        console.error('Napaka pri preverjanju 2FA:', error);
+      }
+    };
+
+    // Ob zagonu preberi sessionToken iz AsyncStorage (če obstaja)
+    (async () => {
+      const token = await AsyncStorage.getItem('sessionToken');
+      console.log("Prebran sessionToken iz AsyncStorage:", token);
+      if (token) setSessionToken(token);
+    })();
+
+    checkPending2FA();
+    const interval = setInterval(checkPending2FA, 5000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     if (isTracking) {
@@ -166,7 +217,7 @@ function WorkoutScreen() {
         timestamp: new Date().toISOString()
       };
 
-      console.log('📦 Pošiljam workout payload:', payload);
+      console.log('Pošiljam workout payload:', payload);
 
       await sendWorkoutData(token, payload);
       publishMQTT('burnit/workout/data', JSON.stringify({ token, ...payload }));
@@ -194,22 +245,24 @@ function WorkoutScreen() {
 
   const handleReset = () => {
     if (isTracking) {
-        Alert.alert("Opozorilo", "Najprej ustavite vadbo, preden jo ponastavite.");
-        return;
+      Alert.alert("Opozorilo", "Najprej ustavite vadbo, preden jo ponastavite.");
+      return;
     }
     Alert.alert(
       "Ponastavi vadbo?",
       "Ali ste prepričani, da želite ponastaviti čas in podatke?",
       [
         { text: "Prekliči", style: "cancel" },
-        { text: "Ponastavi", onPress: () => {
+        {
+          text: "Ponastavi", onPress: () => {
             setElapsedTime(0);
             setStartTime(null);
             setWorkoutData([]);
             setTotalDistance(0);
             setSteps(0);
             console.log("Workout reset.");
-        }, style: 'destructive'},
+          }, style: 'destructive'
+        },
       ]
     );
   };
@@ -224,18 +277,18 @@ function WorkoutScreen() {
         </View>
 
         <View style={styles.statsContainer}>
-           <View style={styles.statBox}>
-              <Text style={styles.statValue}>{totalDistance.toFixed(2)}</Text>
-              <Text style={styles.statLabel}>Razdalja (km)</Text>
-           </View>
-           <View style={styles.statBox}>
-              <Text style={styles.statValue}>{estimateCalories(steps)}</Text>
-              <Text style={styles.statLabel}>Kalorije (kcal)</Text>
-           </View>
-           <View style={styles.statBox}>
-              <Text style={styles.statValue}>{steps}</Text>
-              <Text style={styles.statLabel}>Koraki</Text>
-           </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statValue}>{totalDistance.toFixed(2)}</Text>
+            <Text style={styles.statLabel}>Razdalja (km)</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statValue}>{estimateCalories(steps)}</Text>
+            <Text style={styles.statLabel}>Kalorije (kcal)</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statValue}>{steps}</Text>
+            <Text style={styles.statLabel}>Koraki</Text>
+          </View>
         </View>
 
         <View style={styles.buttonContainer}>
@@ -244,7 +297,7 @@ function WorkoutScreen() {
             onPress={handleStartStop}
             style={isTracking ? styles.stopButton : styles.startButton}
           />
-           <CustomButton
+          <CustomButton
             title="Ponastavi"
             onPress={handleReset}
             style={styles.resetButton}
@@ -254,6 +307,18 @@ function WorkoutScreen() {
 
         <CustomButton title="Odjava" onPress={signOut} style={styles.logoutButton} />
       </View>
+      {is2FAAvailable && ( // <-- prikazuj gumb samo če je pending true
+        <View style={styles.topRightButton}>
+          <CustomButton
+            title="2FA"
+            onPress={() => {
+              console.log("SessionToken pred navigacijo:", sessionToken);
+              navigation.navigate('FaceVerifyScreen', { sessionToken });
+            }}
+            style={styles.twoFaButton}
+          />
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -340,6 +405,18 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: SIZES.padding,
     width: '80%',
+  },
+  topRightButton: {
+    position: 'absolute',
+    top: SIZES.padding,
+    right: SIZES.padding,
+    zIndex: 10,
+  },
+  twoFaButton: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
   },
 });
 

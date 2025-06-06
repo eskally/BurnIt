@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "BurnIt",
-    "slug": "BurnItMobileApp",
+    "slug": "burnit",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -16,30 +16,19 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.katja123.burnit"
+      "bundleIdentifier": "com.yourdomain.burnit"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
       },
-      "package": "com.katja123.burnit",
-      "permissions": [
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION",
-        "ACTIVITY_RECOGNITION",
-        "ACCESS_BACKGROUND_LOCATION"
-      ]
+      "package": "com.yourdomain.burnit" 
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": [],
-    "extra": {
-      "eas": {
-        "projectId": "bc7c9a98-8461-418e-b3ec-7a1ffb6dad3f"
-      }
-    },
-    "owner": "katja123"
+    "plugins": [ 
+    ]
   }
 }
