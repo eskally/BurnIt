@@ -40,22 +40,27 @@ function WorkoutScreen() {
   const [totalDistance, setTotalDistance] = useState(0);
   const [steps, setSteps] = useState(0);
   const pedometerSubscription = useRef(null);
-  const [workoutData, setWorkoutData] = useState([]);
+  const [routePoints, setRoutePoints] = useState([]);
+  const [workoutData, setWorkoutData] = useState([]); // dodano stanje za podatke o vadbi
 
   useEffect(() => {
     let pedometerSub;
     let isMounted = true;
 
     const subscribePedometer = async () => {
-      if (Platform.OS === 'android' || Platform.OS === 'ios') {
+      try {
         const { status } = await Pedometer.requestPermissionsAsync();
+        console.log('Pedometer permission status:', status);
         if (status !== 'granted') {
-          Alert.alert('Napaka', 'Dovoljenje za štetje korakov ni bilo odobreno.');
+          Alert.alert('Napaka', `Dovoljenje za štetje korakov ni bilo odobreno (status: ${status}).`);
           return;
         }
         pedometerSub = Pedometer.watchStepCount(result => {
           if (isMounted) setSteps(result.steps);
         });
+      } catch (e) {
+        Alert.alert('Napaka', 'Pri preverjanju dovoljenja za pedometer je prišlo do napake.');
+        console.error('Pedometer permission error:', e);
       }
     };
 
@@ -132,6 +137,18 @@ function WorkoutScreen() {
     };
   }, [isTracking]);
 
+  useEffect(() => {
+    let interval;
+    if (isTracking) {
+      interval = setInterval(async () => {
+        const loc = await Location.getCurrentPositionAsync({});
+        setRoutePoints(prev => [...prev, { lat: loc.coords.latitude, lon: loc.coords.longitude, timestamp: new Date().toISOString() }]);
+        // ...obstoječa logika za razdaljo, kalorije...
+      }, 5000); // vsakih 5 sekund
+    }
+    return () => clearInterval(interval);
+  }, [isTracking]);
+
   const sendAllWorkoutData = async () => {
     const token = await AsyncStorage.getItem('userToken');
     if (token && workoutData.length > 0) {
@@ -145,7 +162,7 @@ function WorkoutScreen() {
         steps: totalSteps,
         distance: totalDistance,
         calories: totalCalories,
-        gps: lastGPS,
+        route: routePoints, // <-- dodaj to
         timestamp: new Date().toISOString()
       };
 
