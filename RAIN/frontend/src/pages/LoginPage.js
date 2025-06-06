@@ -65,6 +65,10 @@ function LoginPage({ setToken }) {
             clearInterval(pollInterval);
             setAwaiting2FA(false);
             setError('2FA potrjevanje je bilo zavrnjeno.');
+
+            await axios.post(`${API_BASE_URL}/api/2fa/cancel`, {
+              token: sessionToken
+            });
           }
         } catch (pollErr) {
           clearInterval(pollInterval);

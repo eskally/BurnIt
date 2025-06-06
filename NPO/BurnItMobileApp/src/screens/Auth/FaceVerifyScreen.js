@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, Button, Image, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../../context/AuthContext';
-import { verifyFaceWithORV, confirm2FASession } from '../../services/api';
+import { LOCAL_IP } from '@env';
 
 export default function FaceVerifyScreen({ route, navigation }) {
   const { sessionToken } = route.params;
@@ -22,7 +23,6 @@ export default function FaceVerifyScreen({ route, navigation }) {
   }, []);
 
   const pickImage = async () => {
-    console.log("Klik na gumb za zajem slike");
     if (!hasPermission) {
       Alert.alert("Napaka", "Dostop do kamere ni bil odobren.");
       return;
@@ -30,40 +30,54 @@ export default function FaceVerifyScreen({ route, navigation }) {
     try {
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        base64: true,
         allowsEditing: false,
         quality: 1,
       });
-      console.log("Rezultat kamere:", result);
 
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        setImageUri(result.assets[0].uri);
-        verifyFace(result.assets[0]);
-      } else if (result.canceled) {
-        Alert.alert("Napaka", "Zajem slike preklican.");
+      if (!result.canceled && result.assets?.length > 0) {
+        const asset = result.assets[0];
+        setImageUri(asset.uri);
+        verifyFace(asset.uri);
       } else {
-        Alert.alert("Napaka", "Kamera ni bila odprta ali ni slike.");
+        Alert.alert("Napaka", "Zajem slike preklican ali neuspešen.");
       }
     } catch (err) {
+      console.error("Napaka kamere:", err);
       Alert.alert("Napaka", "Napaka pri odpiranju kamere.");
-      console.error(err);
     }
   };
 
-  const verifyFace = async (image) => {
+  const verifyFace = async (uri) => {
     setLoading(true);
     try {
-      const res = await verifyFaceWithORV(image);
-      if (res.success) {
-        await confirm2FASession(sessionToken, true);
-        Alert.alert("Uspeh", "2FA potrjena!");
+      const formData = new FormData();
+      formData.append('image', {
+        uri,
+        type: 'image/jpeg',
+        name: 'face.jpg',
+      });
+      formData.append('sessionToken', sessionToken);
+
+      const res = await fetch(`http://${LOCAL_IP}:5003/api/orv/verify`, {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+
+      const result = await res.json();
+      console.log("ORV odgovor:", result);
+
+      if (result.success) {
+        Alert.alert("Uspeh", "Prepoznava uspešna. Prijavljate se...");
         navigation.navigate("HomePage");
       } else {
-        await confirm2FASession(sessionToken, false);
-        Alert.alert("Napaka", "Obraz ni prepoznan.");
+        Alert.alert("Napaka", result.message || "Obraz ni prepoznan.");
       }
     } catch (err) {
-      Alert.alert("Napaka", "Napaka pri verifikaciji.");
+      console.error("Napaka pri verifikaciji:", err);
+      Alert.alert("Napaka", "Napaka pri verifikaciji obraza.");
     } finally {
       setLoading(false);
     }
@@ -74,13 +88,13 @@ export default function FaceVerifyScreen({ route, navigation }) {
       <Text style={styles.text}>Potrdite svojo identiteto z obrazom</Text>
       <Button title="Zajemi sliko" onPress={pickImage} />
       {imageUri && <Image source={{ uri: imageUri }} style={styles.image} />}
-      {loading && <ActivityIndicator size="large" />}
+      {loading && <ActivityIndicator size="large" style={{ marginTop: 20 }} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
   text: { fontSize: 18, marginBottom: 20 },
-  image: { width: 200, height: 200, marginTop: 20 },
+  image: { width: 200, height: 200, marginTop: 20, borderRadius: 8 },
 });

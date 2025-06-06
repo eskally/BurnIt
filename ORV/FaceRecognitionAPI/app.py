@@ -4,20 +4,22 @@ import numpy as np
 from PIL import Image
 import io
 from keras.layers import TFSMLayer
-
+import requests
 
 app = Flask(__name__)
 
 # Naloži treniran model
-
 model = TFSMLayer("model_tf", call_endpoint="serving_default")
 
 # Razredi (mora ustrezati razporeditvi map v processed/)
 CLASS_NAMES = ['ela', 'katja']
 
+# URL tvojega backend API-ja (2FA)
+BACKEND_VERIFY_URL = "http://localhost:5001/api/2fa/verify"
+
 def preprocess_image(image_bytes):
     img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    img = img.resize((224, 224))  # ali druga velikost, odvisno od modela
+    img = img.resize((224, 224))  # ali druga velikost glede na model
     img_array = np.array(img) / 255.0  # normalizacija
     return np.expand_dims(img_array, axis=0)
 
@@ -31,30 +33,58 @@ def health_check():
 
 @app.route('/api/orv/verify', methods=['POST'])
 def verify_face():
-    if 'image' not in request.files:
-        return jsonify({ "success": False, "message": "Slika ni bila poslana." }), 400
+    if 'image' not in request.files or 'sessionToken' not in request.form:
+        return jsonify({ "success": False, "message": "Slika ali sessionToken manjka." }), 400
 
     image_file = request.files['image']
+    session_token = request.form['sessionToken']
+
     try:
+        print("Prejem slike in sessionToken:", image_file, session_token)
         image_data = image_file.read()
+        print("Velikost slike (bytes):", len(image_data))
         input_tensor = preprocess_image(image_data)
+        print("Oblika input_tensor:", input_tensor.shape)
         predictions = model.predict(input_tensor)
+        print("Predictions:", predictions)
         predicted_index = np.argmax(predictions[0])
         confidence = predictions[0][predicted_index]
-
         label = CLASS_NAMES[predicted_index]
+
         print(f"Prepoznan obraz: {label} (zaupanje: {confidence:.2f})")
 
-        # prag za uspešno verifikacijo (npr. 80%)
-        return jsonify({
-            "success": confidence >= 0.8,
-            "label": label,
-            "confidence": float(confidence)
-        })
+        if confidence >= 0.8:
+            # Pošlji potrditveni zahtevek na 2FA backend
+            response = requests.post(BACKEND_VERIFY_URL, json={
+                "token": session_token,
+                "user": label
+            })
+
+            if response.status_code == 200:
+                return jsonify({
+                    "success": True,
+                    "label": label,
+                    "confidence": float(confidence),
+                    "message": "2FA uspešno potrjen."
+                })
+            else:
+                return jsonify({
+                    "success": False,
+                    "label": label,
+                    "confidence": float(confidence),
+                    "message": "Prepoznava uspešna, a 2FA ni bil potrjen."
+                }), 400
+        else:
+            return jsonify({
+                "success": False,
+                "label": label,
+                "confidence": float(confidence),
+                "message": "Nizka stopnja zaupanja."
+            }), 403
 
     except Exception as e:
         print("Napaka pri obdelavi slike:", e)
         return jsonify({ "success": False, "message": "Napaka pri obdelavi slike." }), 500
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5003, debug=True)
+    app.run(host='0.0.0.0', port=5001, debug=True)
