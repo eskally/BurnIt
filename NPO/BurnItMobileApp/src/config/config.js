@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
+import { LOCAL_IP } from '@env';
 
-const localIP = '192.168.1.13'; // zamenjaj z IP tvojega računalnika v omrežju
+const localIP = LOCAL_IP; 
 
 let host;
 
