@@ -7,6 +7,7 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { navigationRef } from './src/navigation/navigationRef';
 
+
 export default function App() {
   useEffect(() => {
     registerForPushNotificationsAsync();
