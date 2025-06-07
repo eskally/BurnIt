@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "BurnIt",
-    "slug": "BurnItMobileApp",
+    "slug": "burnit",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -16,7 +16,7 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.katja123.burnit",
+      "bundleIdentifier": "com.eskally.burnit",
       "infoPlist": {
         "NSCameraUsageDescription": "Aplikacija potrebuje dostop do kamere za preverjanje obraza.",
         "ITSAppUsesNonExemptEncryption": false
@@ -27,7 +27,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
       },
-      "package": "com.katja123.burnit",
+      "package": "com.eskally.burnit",
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
@@ -45,9 +45,9 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "bc7c9a98-8461-418e-b3ec-7a1ffb6dad3f"
+        "projectId": "9c7746e1-c1e1-4947-ab63-547a04dcb404"
       }
     },
-    "owner": "katja123"
+    "owner": "eskally"
   }
 }
