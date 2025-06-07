@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
+import { View, Text, StyleSheet, Alert, Platform} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import CustomButton from '../../components/CustomButton';
@@ -47,6 +47,33 @@ function WorkoutScreen() {
   const navigation = useNavigation();
   const [sessionToken, setSessionToken] = useState('');
   const [is2FAAvailable, setIs2FAAvailable] = useState(false);
+
+   useEffect(() => {
+    let pedometerSub;
+    let isMounted = true;
+
+    const subscribePedometer = async () => {
+      if (Platform.OS === 'android' || Platform.OS === 'ios') {
+        const { status } = await Pedometer.requestPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert('Napaka', 'Dovoljenje za štetje korakov ni bilo odobreno.');
+          return;
+        }
+        pedometerSub = Pedometer.watchStepCount(result => {
+          if (isMounted) setSteps(result.steps);
+        });
+      }
+    };
+
+    if (isTracking) {
+      subscribePedometer();
+    }
+
+    return () => {
+      isMounted = false;
+      if (pedometerSub) pedometerSub.remove();
+    };
+  }, [isTracking]);
 
   useEffect(() => {
     // Preveri ali ima uporabnik pending 2FA sejo in shrani sessionToken
@@ -102,10 +129,6 @@ function WorkoutScreen() {
         }
 
         await connectMQTT();
-
-        pedometerSubscription.current = Pedometer.watchStepCount(result => {
-          setSteps(result.steps);
-        });
 
         intervalRef.current = setInterval(async () => {
           setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
