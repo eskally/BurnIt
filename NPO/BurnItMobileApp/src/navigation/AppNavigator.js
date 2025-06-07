@@ -36,7 +36,7 @@ const MainStack = () => (
     <Stack.Screen
       name="Workout"
       component={WorkoutScreen}
-      options={{ title: 'BurnIt Vadba' }}
+      options={{ headerShown: true, title: 'BurnIt Vadba' }}
     />
     {/* Drugi zasloni */}
     <Stack.Screen name="FaceVerifyScreen" component={FaceVerifyScreen} options={{ title: "2FA Preverjanje" }} />

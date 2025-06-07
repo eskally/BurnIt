@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Alert, Platform} from 'react-native';
+import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
+import { View, Text, StyleSheet, Alert, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import CustomButton from '../../components/CustomButton';
@@ -11,6 +11,7 @@ import { sendWorkoutData } from '../../services/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import { LOCAL_IP } from '@env';
+import { MaterialIcons } from '@expo/vector-icons';
 
 
 const formatTime = (totalSeconds) => {
@@ -34,6 +35,7 @@ const estimateCalories = (steps) => Math.round(steps * 0.04);
 
 function WorkoutScreen() {
   const { signOut } = useAuth();
+  const navigation = useNavigation();
   const [isTracking, setIsTracking] = useState(false);
   const [startTime, setStartTime] = useState(null);
   const [elapsedTime, setElapsedTime] = useState(0);
@@ -44,44 +46,10 @@ function WorkoutScreen() {
   const [steps, setSteps] = useState(0);
   const pedometerSubscription = useRef(null);
   const [workoutData, setWorkoutData] = useState([]);
-  const navigation = useNavigation();
   const [sessionToken, setSessionToken] = useState('');
   const [is2FAAvailable, setIs2FAAvailable] = useState(false);
-   const [routePoints, setRoutePoints] = useState([]);
-
-   useEffect(() => {
-    let pedometerSub;
-    let isMounted = true;
-
-    const subscribePedometer = async () => {
-      if (Platform.OS === 'android' || Platform.OS === 'ios') {
-      try {
-        const { status } = await Pedometer.requestPermissionsAsync();
-        console.log('Pedometer permission status:', status);
-        if (status !== 'granted') {
-          Alert.alert('Napaka', 'Dovoljenje za štetje korakov ni bilo odobreno.');
-          Alert.alert('Napaka', `Dovoljenje za štetje korakov ni bilo odobreno (status: ${status}).`);
-          return;
-        }
-        pedometerSub = Pedometer.watchStepCount(result => {
-          if (isMounted) setSteps(result.steps);
-        });
-      } catch (e) {
-        Alert.alert('Napaka', 'Pri preverjanju dovoljenja za pedometer je prišlo do napake.');
-        console.error('Pedometer permission error:', e);
-      }
-    };
-
-    if (isTracking) {
-      subscribePedometer();
-    }
-
-    return () => {
-      isMounted = false;
-      if (pedometerSub) pedometerSub.remove();
-    };
-  }; 
-  }, [isTracking]);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
 
   useEffect(() => {
     // Preveri ali ima uporabnik pending 2FA sejo in shrani sessionToken
@@ -138,6 +106,10 @@ function WorkoutScreen() {
 
         await connectMQTT();
 
+        pedometerSubscription.current = Pedometer.watchStepCount(result => {
+          setSteps(result.steps);
+        });
+
         intervalRef.current = setInterval(async () => {
           setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
           const loc = await Location.getCurrentPositionAsync({});
@@ -190,19 +162,6 @@ function WorkoutScreen() {
     };
   }, [isTracking]);
 
- useEffect(() => {
-    let interval;
-    if (isTracking) {
-      interval = setInterval(async () => {
-        const loc = await Location.getCurrentPositionAsync({});
-        setRoutePoints(prev => [...prev, { lat: loc.coords.latitude, lon: loc.coords.longitude, timestamp: new Date().toISOString() }]);
-        // ...obstoječa logika za razdaljo, kalorije...
-      }, 5000); // vsakih 5 sekund
-    }
-    return () => clearInterval(interval);
-  }, [isTracking]);
-
-
   const sendAllWorkoutData = async () => {
     const token = await AsyncStorage.getItem('userToken');
     if (token && workoutData.length > 0) {
@@ -216,7 +175,7 @@ function WorkoutScreen() {
         steps: totalSteps,
         distance: totalDistance,
         calories: totalCalories,
-        route: routePoints,
+        gps: lastGPS,
         timestamp: new Date().toISOString()
       };
 
@@ -230,11 +189,9 @@ function WorkoutScreen() {
     }
   };
 
-  const handleStartStop = () => {
-    if (isTracking) {
-      setIsTracking(false);
-      sendAllWorkoutData();
-    } else {
+  const handleStartReset = () => {
+    if (!hasStarted) {
+      // Start
       setStartTime(Date.now() - elapsedTime * 1000);
       setElapsedTime(0);
       setWorkoutData([]);
@@ -242,42 +199,54 @@ function WorkoutScreen() {
       setTotalDistance(0);
       setSteps(0);
       setIsTracking(true);
+      setHasStarted(true);
+      setIsPaused(false);
       console.log("Starting workout tracking...");
+    } else if (!isPaused) {
+      // Pause
+      setIsTracking(false);
+      setIsPaused(true);
+      console.log("Paused workout tracking...");
+    } else {
+      // Resume
+      setStartTime(Date.now() - elapsedTime * 1000);
+      setIsTracking(true);
+      setIsPaused(false);
+      console.log("Resumed workout tracking...");
     }
   };
 
-  const handleReset = () => {
-    if (isTracking) {
-      Alert.alert("Opozorilo", "Najprej ustavite vadbo, preden jo ponastavite.");
-      return;
+  const handleStop = () => {
+    if (isTracking || isPaused) {
+      setIsTracking(false);
+      setHasStarted(false);
+      setIsPaused(false);
+      sendAllWorkoutData();
+      // Resetiraj timer in podatke
+      setElapsedTime(0);
+      setStartTime(null);
+      setTotalDistance(0);
+      setSteps(0);
+      setPrevLocation(null);
+      setWorkoutData([]);
     }
-    Alert.alert(
-      "Ponastavi vadbo?",
-      "Ali ste prepričani, da želite ponastaviti čas in podatke?",
-      [
-        { text: "Prekliči", style: "cancel" },
-        {
-          text: "Ponastavi", onPress: () => {
-            setElapsedTime(0);
-            setStartTime(null);
-            setWorkoutData([]);
-            setTotalDistance(0);
-            setSteps(0);
-            console.log("Workout reset.");
-          }, style: 'destructive'
-        },
-      ]
-    );
   };
+
+  // Dodaj useLayoutEffect za gumb Odjava v navbarju
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity onPress={signOut} style={{ marginRight: 16 }}>
+          <MaterialIcons name="logout" size={28} color={COLORS.white} />
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation, signOut]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
         <Text style={styles.title}>Vadba 🏃‍♀️💨</Text>
-
-        <View style={styles.timerContainer}>
-          <Text style={styles.timerText}>{formatTime(elapsedTime)}</Text>
-        </View>
 
         <View style={styles.statsContainer}>
           <View style={styles.statBox}>
@@ -293,33 +262,46 @@ function WorkoutScreen() {
             <Text style={styles.statLabel}>Koraki</Text>
           </View>
         </View>
+      </View>
 
-        <View style={styles.buttonContainer}>
+      {/* TIMER CARD NA DNU */}
+      <View style={styles.timerCard}>
+        <Text style={styles.timerText}>{formatTime(elapsedTime)}</Text>
+        <View style={styles.buttonContainerBelow}>
           <CustomButton
-            title={isTracking ? 'Stop' : 'Start'}
-            onPress={handleStartStop}
-            style={isTracking ? styles.stopButton : styles.startButton}
+            title={
+              !hasStarted
+                ? 'Start'
+                : isPaused
+                ? 'Resume'
+                : 'Pause'
+            }
+            onPress={handleStartReset}
+            style={
+              !hasStarted
+                ? styles.startButton
+                : isPaused
+                ? styles.startButton
+                : styles.resetButton
+            }
           />
           <CustomButton
-            title="Ponastavi"
-            onPress={handleReset}
-            style={styles.resetButton}
-            disabled={elapsedTime === 0 && !isTracking}
+            title="Stop"
+            onPress={handleStop}
+            style={styles.stopButton}
+            disabled={!hasStarted && !isPaused}
           />
         </View>
-
-        <CustomButton title="Odjava" onPress={signOut} style={styles.logoutButton} />
       </View>
-      {is2FAAvailable && ( // <-- prikazuj gumb samo če je pending true
+
+      {is2FAAvailable && (
         <View style={styles.topRightButton}>
-          <CustomButton
-            title="2FA"
-            onPress={() => {
-              console.log("SessionToken pred navigacijo:", sessionToken);
-              navigation.navigate('FaceVerifyScreen', { sessionToken });
-            }}
-            style={styles.twoFaButton}
-          />
+          <View style={styles.card2FA} onTouchEnd={() => {
+            navigation.navigate('FaceVerifyScreen', { sessionToken });
+          }}>
+            <MaterialIcons name="verified-user" size={28} color={COLORS.primary} style={{ marginRight: 10 }} />
+            <Text style={styles.card2FAText}>Potrdi prijavo</Text>
+          </View>
         </View>
       )}
     </SafeAreaView>
@@ -336,31 +318,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-around',
     padding: SIZES.padding,
+    paddingBottom: '70%', // ali več, da ne prekrije timerCard
   },
   title: {
     ...FONTS.h1,
     color: COLORS.primary,
     marginBottom: SIZES.padding,
-  },
-  timerContainer: {
-    backgroundColor: COLORS.white,
-    paddingVertical: SIZES.padding * 1.5,
-    paddingHorizontal: SIZES.padding * 2,
-    borderRadius: SIZES.base * 2,
-    marginBottom: SIZES.padding * 1.5,
-    shadowColor: COLORS.black,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-    minWidth: '70%',
-    alignItems: 'center',
-  },
-  timerText: {
-    fontSize: SIZES.h1 * 1.8,
-    fontWeight: '300',
-    color: COLORS.text,
-    letterSpacing: 2,
   },
   statsContainer: {
     flexDirection: 'row',
@@ -382,11 +345,11 @@ const styles = StyleSheet.create({
     color: COLORS.textLight,
     fontSize: SIZES.font * 0.9,
   },
-  buttonContainer: {
+  buttonContainerBelow: {
     flexDirection: 'row',
     justifyContent: 'space-evenly',
-    width: '100%',
-    marginBottom: SIZES.padding,
+    width: '90%',
+    marginTop: SIZES.padding * 2,
   },
   startButton: {
     backgroundColor: COLORS.accent,
@@ -403,11 +366,35 @@ const styles = StyleSheet.create({
     flex: 1,
     marginHorizontal: SIZES.base,
   },
+  timerCard: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: '50%',
+    backgroundColor: '#7B61FF', // vijolična
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: SIZES.padding * 2,
+    shadowColor: COLORS.black,
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  timerText: {
+    fontSize: SIZES.h1 * 1.8,
+    fontWeight: 'bold',
+    color: COLORS.white,
+    letterSpacing: 2,
+    marginBottom: SIZES.padding,
+  },
   logoutButton: {
     backgroundColor: COLORS.textLight,
-    position: 'absolute',
-    bottom: SIZES.padding,
     width: '80%',
+    marginTop: SIZES.base,
   },
   topRightButton: {
     position: 'absolute',
@@ -415,11 +402,22 @@ const styles = StyleSheet.create({
     right: SIZES.padding,
     zIndex: 10,
   },
-  twoFaButton: {
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+  card2FA: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.white,
+    padding: SIZES.base,
+    borderRadius: SIZES.base,
+    shadowColor: COLORS.black,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  card2FAText: {
+    ...FONTS.body,
+    color: COLORS.primary,
+    fontSize: SIZES.font,
   },
 });
 

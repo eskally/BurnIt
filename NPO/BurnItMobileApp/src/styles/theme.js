@@ -1,8 +1,8 @@
 // src/styles/theme.js
 export const COLORS = {
-    primary: '#FF6F61', // Živahna koralna/oranžna
-    secondary: '#FFD166', // Topla rumena
-    accent: '#06D6A0', // Sveža mint/zelena
+    primary: '#7B61FF', // Živahna koralna/oranžna
+    secondary: '#14102a', // Topla rumena
+    accent: '#ff61c5', 
     background: '#F8F9FA', // Svetlo siva/bela
     text: '#343A40', // Temno siva za besedilo
     textLight: '#6C757D', // Svetlejša siva
