@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
+import { View, Text, StyleSheet, Alert, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import CustomButton from '../../components/CustomButton';
@@ -43,6 +43,39 @@ function WorkoutScreen() {
   const [totalDistance, setTotalDistance] = useState(0);
   const [steps, setSteps] = useState(0);
   const pedometerSubscription = useRef(null);
+  const [routePoints, setRoutePoints] = useState([]);
+  const [workoutData, setWorkoutData] = useState([]); // dodano stanje za podatke o vadbi
+
+  useEffect(() => {
+    let pedometerSub;
+    let isMounted = true;
+
+    const subscribePedometer = async () => {
+      try {
+        const { status } = await Pedometer.requestPermissionsAsync();
+        console.log('Pedometer permission status:', status);
+        if (status !== 'granted') {
+          Alert.alert('Napaka', `Dovoljenje za štetje korakov ni bilo odobreno (status: ${status}).`);
+          return;
+        }
+        pedometerSub = Pedometer.watchStepCount(result => {
+          if (isMounted) setSteps(result.steps);
+        });
+      } catch (e) {
+        Alert.alert('Napaka', 'Pri preverjanju dovoljenja za pedometer je prišlo do napake.');
+        console.error('Pedometer permission error:', e);
+      }
+    };
+
+    if (isTracking) {
+      subscribePedometer();
+    }
+
+    return () => {
+      isMounted = false;
+      if (pedometerSub) pedometerSub.remove();
+    };
+  }, [isTracking]);
   const [workoutData, setWorkoutData] = useState([]);
   const navigation = useNavigation();
   const [sessionToken, setSessionToken] = useState('');
@@ -103,10 +136,6 @@ function WorkoutScreen() {
 
         await connectMQTT();
 
-        pedometerSubscription.current = Pedometer.watchStepCount(result => {
-          setSteps(result.steps);
-        });
-
         intervalRef.current = setInterval(async () => {
           setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
           const loc = await Location.getCurrentPositionAsync({});
@@ -159,6 +188,18 @@ function WorkoutScreen() {
     };
   }, [isTracking]);
 
+  useEffect(() => {
+    let interval;
+    if (isTracking) {
+      interval = setInterval(async () => {
+        const loc = await Location.getCurrentPositionAsync({});
+        setRoutePoints(prev => [...prev, { lat: loc.coords.latitude, lon: loc.coords.longitude, timestamp: new Date().toISOString() }]);
+        // ...obstoječa logika za razdaljo, kalorije...
+      }, 5000); // vsakih 5 sekund
+    }
+    return () => clearInterval(interval);
+  }, [isTracking]);
+
   const sendAllWorkoutData = async () => {
     const token = await AsyncStorage.getItem('userToken');
     if (token && workoutData.length > 0) {
@@ -172,7 +213,7 @@ function WorkoutScreen() {
         steps: totalSteps,
         distance: totalDistance,
         calories: totalCalories,
-        gps: lastGPS,
+        route: routePoints, // <-- dodaj to
         timestamp: new Date().toISOString()
       };
 
