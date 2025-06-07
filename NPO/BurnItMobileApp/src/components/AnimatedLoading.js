@@ -137,16 +137,15 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#FF6F61', // Prilagodi barvo!
+    backgroundColor: COLORS.accent, 
   },
   animationImage: {
-    width: 200, // Prilagodi velikost
-    height: 200, // Prilagodi velikost
+    width: 200, 
+    height: 200, 
   },
    spinner: {
       marginTop: 20,
-      // Lahko tudi absolutno pozicioniraš, če želiš, da je čez sliko
-      // position: 'absolute',
+
   }
 });
 

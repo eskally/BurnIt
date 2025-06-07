@@ -51,6 +51,7 @@ function WorkoutScreen() {
   const [hasStarted, setHasStarted] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
 
+  //#region 2fa useEffect
   useEffect(() => {
     // Preveri ali ima uporabnik pending 2FA sejo in shrani sessionToken
     const checkPending2FA = async () => {
@@ -94,7 +95,9 @@ function WorkoutScreen() {
     const interval = setInterval(checkPending2FA, 5000);
     return () => clearInterval(interval);
   }, []);
+  //#endregion
 
+  //#region Senzorski podatki useEffect
   useEffect(() => {
     if (isTracking) {
       (async () => {
@@ -161,6 +164,7 @@ function WorkoutScreen() {
       disconnectMQTT();
     };
   }, [isTracking]);
+  //#endregion
 
   const sendAllWorkoutData = async () => {
     const token = await AsyncStorage.getItem('userToken');
@@ -232,7 +236,7 @@ function WorkoutScreen() {
     }
   };
 
-  // Dodaj useLayoutEffect za gumb Odjava v navbarju
+
   useLayoutEffect(() => {
     navigation.setOptions({
       headerRight: () => (
@@ -319,6 +323,8 @@ function WorkoutScreen() {
   );
 }
 
+
+//#region Styles
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
@@ -329,7 +335,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-around',
     padding: SIZES.padding,
-    paddingBottom: '70%', // ali več, da ne prekrije timerCard
+    paddingBottom: '70%', 
   },
   title: {
     ...FONTS.h1,
@@ -370,7 +376,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-evenly',
     width: '90%',
-    marginTop: 0, // odstrani dodatni razmak
+    marginTop: 0, 
   },
   startButton: {
     backgroundColor: COLORS.accent,
@@ -411,7 +417,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.white,
     letterSpacing: 2,
-    marginBottom: SIZES.padding * 1.5, // manjši razmak do gumbov
+    marginBottom: SIZES.padding * 1.5, 
   },
   logoutButton: {
     backgroundColor: COLORS.textLight,
@@ -459,5 +465,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 });
-
+//#endregion
 export default WorkoutScreen;
