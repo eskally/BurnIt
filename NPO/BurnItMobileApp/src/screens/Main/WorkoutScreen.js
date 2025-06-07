@@ -50,6 +50,7 @@ function WorkoutScreen() {
   const [is2FAAvailable, setIs2FAAvailable] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [routePoints, setRoutePoints] = useState([]);
 
   //#region 2fa useEffect
   useEffect(() => {
@@ -166,6 +167,54 @@ function WorkoutScreen() {
   }, [isTracking]);
   //#endregion
 
+  // PEDOMETER EFFECT
+  useEffect(() => {
+    let pedometerSub;
+    let isMounted = true;
+
+    const subscribePedometer = async () => {
+      if (Platform.OS === 'android' || Platform.OS === 'ios') {
+        try {
+          const { status } = await Pedometer.requestPermissionsAsync();
+          if (status !== 'granted') {
+            Alert.alert('Napaka', `Dovoljenje za štetje korakov ni bilo odobreno (status: ${status}).`);
+            return;
+          }
+          pedometerSub = Pedometer.watchStepCount(result => {
+            if (isMounted) setSteps(result.steps);
+          });
+        } catch (e) {
+          Alert.alert('Napaka', 'Pri preverjanju dovoljenja za pedometer je prišlo do napake.');
+          console.error('Pedometer permission error:', e);
+        }
+      }
+    };
+
+    if (isTracking) {
+      subscribePedometer();
+    }
+
+    return () => {
+      isMounted = false;
+      if (pedometerSub) pedometerSub.remove();
+    };
+  }, [isTracking]);
+
+  // ROUTE POINTS EFFECT
+  useEffect(() => {
+    let interval;
+    if (isTracking) {
+      interval = setInterval(async () => {
+        const loc = await Location.getCurrentPositionAsync({});
+        setRoutePoints(prev => [
+          ...prev,
+          { lat: loc.coords.latitude, lon: loc.coords.longitude, timestamp: new Date().toISOString() }
+        ]);
+      }, 5000);
+    }
+    return () => clearInterval(interval);
+  }, [isTracking]);
+
   const sendAllWorkoutData = async () => {
     const token = await AsyncStorage.getItem('userToken');
     if (token && workoutData.length > 0) {
@@ -179,7 +228,7 @@ function WorkoutScreen() {
         steps: totalSteps,
         distance: totalDistance,
         calories: totalCalories,
-        gps: lastGPS,
+        route: routePoints,
         timestamp: new Date().toISOString()
       };
 
@@ -190,6 +239,7 @@ function WorkoutScreen() {
       setWorkoutData([]);
       setTotalDistance(0);
       setSteps(0);
+      setRoutePoints([]);
     }
   };
 
