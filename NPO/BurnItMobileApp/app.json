@@ -18,7 +18,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.katja123.burnit",
       "infoPlist": {
-        "NSCameraUsageDescription": "Aplikacija potrebuje dostop do kamere za preverjanje obraza."
+        "NSCameraUsageDescription": "Aplikacija potrebuje dostop do kamere za preverjanje obraza.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
