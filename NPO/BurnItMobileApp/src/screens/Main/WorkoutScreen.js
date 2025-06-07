@@ -52,6 +52,40 @@ function WorkoutScreen() {
   const [isPaused, setIsPaused] = useState(false);
   const [routePoints, setRoutePoints] = useState([]);
 
+  useEffect(() => {
+    let pedometerSub;
+    let isMounted = true;
+
+    const subscribePedometer = async () => {
+      if (Platform.OS === 'android' || Platform.OS === 'ios') {
+      try {
+        const { status } = await Pedometer.requestPermissionsAsync();
+        console.log('Pedometer permission status:', status);
+        if (status !== 'granted') {
+          Alert.alert('Napaka', 'Dovoljenje za štetje korakov ni bilo odobreno.');
+          Alert.alert('Napaka', `Dovoljenje za štetje korakov ni bilo odobreno (status: ${status}).`);
+          return;
+        }
+        pedometerSub = Pedometer.watchStepCount(result => {
+          if (isMounted) setSteps(result.steps);
+        });
+      } catch (e) {
+        Alert.alert('Napaka', 'Pri preverjanju dovoljenja za pedometer je prišlo do napake.');
+        console.error('Pedometer permission error:', e);
+      }
+    };
+
+    if (isTracking) {
+      subscribePedometer();
+    }
+
+    return () => {
+      isMounted = false;
+      if (pedometerSub) pedometerSub.remove();
+    };
+  }; 
+  }, [isTracking]);
+
   //#region 2fa useEffect
   useEffect(() => {
     // Preveri ali ima uporabnik pending 2FA sejo in shrani sessionToken
@@ -98,7 +132,7 @@ function WorkoutScreen() {
   }, []);
   //#endregion
 
-  //#region Senzorski podatki useEffect
+  //#region Senzorski podatki
   useEffect(() => {
     if (isTracking) {
       (async () => {
@@ -165,70 +199,52 @@ function WorkoutScreen() {
       disconnectMQTT();
     };
   }, [isTracking]);
-  //#endregion
 
-  // PEDOMETER EFFECT
-  useEffect(() => {
-    let pedometerSub;
-    let isMounted = true;
-
-    const subscribePedometer = async () => {
-      if (Platform.OS === 'android' || Platform.OS === 'ios') {
-        try {
-          const { status } = await Pedometer.requestPermissionsAsync();
-          if (status !== 'granted') {
-            Alert.alert('Napaka', `Dovoljenje za štetje korakov ni bilo odobreno (status: ${status}).`);
-            return;
-          }
-          pedometerSub = Pedometer.watchStepCount(result => {
-            if (isMounted) setSteps(result.steps);
-          });
-        } catch (e) {
-          Alert.alert('Napaka', 'Pri preverjanju dovoljenja za pedometer je prišlo do napake.');
-          console.error('Pedometer permission error:', e);
-        }
-      }
-    };
-
-    if (isTracking) {
-      subscribePedometer();
-    }
-
-    return () => {
-      isMounted = false;
-      if (pedometerSub) pedometerSub.remove();
-    };
-  }, [isTracking]);
-
-  // ROUTE POINTS EFFECT
-  useEffect(() => {
-    let interval;
-    if (isTracking) {
-      interval = setInterval(async () => {
+   useEffect(() => {
+  let interval;
+  if (isTracking) {
+    interval = setInterval(async () => {
+      try {
         const loc = await Location.getCurrentPositionAsync({});
-        setRoutePoints(prev => [
-          ...prev,
-          { lat: loc.coords.latitude, lon: loc.coords.longitude, timestamp: new Date().toISOString() }
-        ]);
-      }, 5000);
-    }
-    return () => clearInterval(interval);
-  }, [isTracking]);
+        if (loc && loc.coords) {
+          setRoutePoints(prev => [
+            ...prev,
+            {
+              lat: loc.coords.latitude,
+              lon: loc.coords.longitude,
+              timestamp: new Date().toISOString(),
+            },
+          ]);
+        }
+      } catch (e) {
+        console.error('Napaka pri pridobivanju lokacije za routePoints:', e);
+      }
+    }, 5000); // vsakih 5 sekund
+  }
+  return () => {
+    if (interval) clearInterval(interval);
+  };
+}, [isTracking]);
 
-  const sendAllWorkoutData = async () => {
+  const sendAllWorkoutData = async (
+    workoutDataToSend = workoutData,
+    stepsToSend = steps,
+    totalDistanceToSend = totalDistance,
+    routePointsToSend = routePoints
+  ) => {
     const token = await AsyncStorage.getItem('userToken');
-    if (token && workoutData.length > 0) {
-      const totalDuration = workoutData[workoutData.length - 1]?.duration || 0;
-      const totalSteps = steps;
-      const totalCalories = estimateCalories(steps);
-      const lastGPS = workoutData[workoutData.length - 1]?.gps || { lat: 0, lon: 0 };
+    if (token && workoutDataToSend.length > 0) {
+      const totalDuration = workoutDataToSend[workoutDataToSend.length - 1]?.duration || 0;
+      const totalSteps = stepsToSend;
+      const totalCalories = estimateCalories(stepsToSend);
+      const lastGPS = workoutDataToSend[workoutDataToSend.length - 1]?.gps || { lat: 0, lon: 0 };
 
       const payload = {
         duration: totalDuration,
         steps: totalSteps,
-        distance: totalDistance,
+        distance: totalDistanceToSend,
         calories: totalCalories,
-        route: routePoints,
+        route: routePointsToSend,
         timestamp: new Date().toISOString()
       };
 
@@ -236,10 +252,6 @@ function WorkoutScreen() {
 
       await sendWorkoutData(token, payload);
       publishMQTT('burnit/workout/data', JSON.stringify({ token, ...payload }));
-      setWorkoutData([]);
-      setTotalDistance(0);
-      setSteps(0);
-      setRoutePoints([]);
     }
   };
 
@@ -270,12 +282,26 @@ function WorkoutScreen() {
     }
   };
 
-  const handleStop = () => {
+  const handleStop = async () => {
     if (isTracking || isPaused) {
       setIsTracking(false);
       setHasStarted(false);
       setIsPaused(false);
-      sendAllWorkoutData();
+
+      // Shrani snapshot workoutData, steps, totalDistance, routePoints
+      const workoutDataSnapshot = [...workoutData];
+      const stepsSnapshot = steps;
+      const totalDistanceSnapshot = totalDistance;
+      const routePointsSnapshot = routePoints;
+
+      // Počakaj, da se podatki pošljejo
+      await sendAllWorkoutData(
+        workoutDataSnapshot,
+        stepsSnapshot,
+        totalDistanceSnapshot,
+        routePointsSnapshot
+      );
+
       // Resetiraj timer in podatke
       setElapsedTime(0);
       setStartTime(null);
@@ -283,6 +309,7 @@ function WorkoutScreen() {
       setSteps(0);
       setPrevLocation(null);
       setWorkoutData([]);
+      setRoutePoints([]);
     }
   };
 
