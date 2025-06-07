@@ -2,13 +2,13 @@
 export const COLORS = {
     primary: '#7B61FF', // Živahna koralna/oranžna
     secondary: '#14102a', // Topla rumena
-    accent: '#ff61c5', 
+    accent: '#292055', 
     background: '#F8F9FA', // Svetlo siva/bela
     text: '#343A40', // Temno siva za besedilo
     textLight: '#6C757D', // Svetlejša siva
     white: '#FFFFFF',
     black: '#000000',
-    error: '#D62828', // Rdeča za napake
+    error: '#A30000', // Rdeča za napake
     inputBackground: '#FFFFFF',
     inputBorder: '#CED4DA',
     disabled: '#ADB5BD',

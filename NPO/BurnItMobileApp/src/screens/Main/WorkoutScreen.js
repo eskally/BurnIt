@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
-import { View, Text, StyleSheet, Alert, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Alert, TouchableOpacity, ImageBackground } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
 import CustomButton from '../../components/CustomButton';
@@ -246,18 +246,29 @@ function WorkoutScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        <Text style={styles.title}>Vadba 🏃‍♀️💨</Text>
+        {/* CARD Z OZADJEM SLIKE */}
+        <View style={styles.greetingCard}>
+          <ImageBackground
+            source={require('../../../assets/running.jpg')} 
+            style={styles.greetingImage}
+            imageStyle={{ borderRadius: 18 }}
+            resizeMode="cover"
+          >
+            
+          </ImageBackground>
+        </View>
 
-        <View style={styles.statsContainer}>
-          <View style={styles.statBox}>
+        {/* STATISTIKA V CARDIH */}
+        <View style={styles.statsRow}>
+          <View style={styles.statCard}>
             <Text style={styles.statValue}>{totalDistance.toFixed(2)}</Text>
             <Text style={styles.statLabel}>Razdalja (km)</Text>
           </View>
-          <View style={styles.statBox}>
+          <View style={styles.statCard}>
             <Text style={styles.statValue}>{estimateCalories(steps)}</Text>
             <Text style={styles.statLabel}>Kalorije (kcal)</Text>
           </View>
-          <View style={styles.statBox}>
+          <View style={styles.statCard}>
             <Text style={styles.statValue}>{steps}</Text>
             <Text style={styles.statLabel}>Koraki</Text>
           </View>
@@ -325,19 +336,29 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     marginBottom: SIZES.padding,
   },
-  statsContainer: {
+  statsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    justifyContent: 'space-between',
     width: '100%',
     marginBottom: SIZES.padding * 1.5,
+    paddingHorizontal: SIZES.base,
   },
-  statBox: {
+  statCard: {
+    flex: 1,
+    backgroundColor: COLORS.white,
+    borderRadius: 16,
+    marginHorizontal: SIZES.base / 2,
     alignItems: 'center',
-    padding: SIZES.base,
+    paddingVertical: SIZES.padding,
+    shadowColor: COLORS.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 3,
   },
   statValue: {
     ...FONTS.h2,
-    color: COLORS.text,
+    color: COLORS.primary,
     marginBottom: SIZES.base / 2,
   },
   statLabel: {
@@ -349,7 +370,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-evenly',
     width: '90%',
-    marginTop: SIZES.padding * 2,
+    marginTop: 0, // odstrani dodatni razmak
   },
   startButton: {
     backgroundColor: COLORS.accent,
@@ -376,7 +397,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start', 
+    paddingTop: SIZES.padding * 4, 
     paddingBottom: SIZES.padding * 2,
     shadowColor: COLORS.black,
     shadowOffset: { width: 0, height: -2 },
@@ -389,7 +411,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.white,
     letterSpacing: 2,
-    marginBottom: SIZES.padding,
+    marginBottom: SIZES.padding * 1.5, // manjši razmak do gumbov
   },
   logoutButton: {
     backgroundColor: COLORS.textLight,
@@ -418,6 +440,23 @@ const styles = StyleSheet.create({
     ...FONTS.body,
     color: COLORS.primary,
     fontSize: SIZES.font,
+  },
+  greetingCard: {
+    width: '100%',
+    height: 200,
+    backgroundColor: COLORS.white,
+    borderRadius: 18,
+    marginBottom: SIZES.padding * 1.2,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 3,
+  },
+  greetingImage: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
 
