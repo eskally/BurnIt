@@ -17,14 +17,7 @@ const workoutSchema = new mongoose.Schema({
   timestamp: {
     type: Date,
     default: Date.now
-  },
-  route: [
-    {
-      lat: Number,
-      lon: Number,
-      timestamp: String
-    }
-  ]
+  }
 });
 
 module.exports = mongoose.model('Workout', workoutSchema);
