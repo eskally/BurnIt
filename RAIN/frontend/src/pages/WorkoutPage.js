@@ -15,7 +15,7 @@ L.Icon.Default.mergeOptions({
 const WorkoutMap = ({ route }) => {
   const defaultPos = [46.5547, 15.6459];
 
-  if (!route || route.length === 0) {
+  if (!route || !Array.isArray(route) || route.length === 0) {
     return (
       <MapContainer center={defaultPos} zoom={7} style={{ height: 200, width: '100%' }}>
         <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
@@ -23,27 +23,12 @@ const WorkoutMap = ({ route }) => {
     );
   }
 
-  // Filtriraj unikatne točke
-  const uniquePoints = route.filter(
-    (p, i, arr) =>
-      arr.findIndex(q => q.lat === p.lat && q.lon === p.lon) === i
-  );
+  // Pretvori v [lat, lon] array za Polyline
+  const positions = route.map(p => [p.lat, p.lon]);
 
-  if (uniquePoints.length === 1) {
-    const pos = [uniquePoints[0].lat, uniquePoints[0].lon];
-    return (
-      <MapContainer center={pos} zoom={16} style={{ height: 200, width: '100%' }}>
-        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-        <Marker position={pos}>
-          <Popup>Začetna/Končna lokacija</Popup>
-        </Marker>
-      </MapContainer>
-    );
-  }
+  const start = positions[0];
+  const end = positions[positions.length - 1];
 
-  const start = [uniquePoints[0].lat, uniquePoints[0].lon];
-  const end = [uniquePoints[uniquePoints.length - 1].lat, uniquePoints[uniquePoints.length - 1].lon];
-  const positions = [start, end];
   return (
     <MapContainer center={start} zoom={16} style={{ height: 200, width: '100%' }}>
       <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
@@ -89,11 +74,11 @@ const WorkoutsPage = () => {
                 <ListGroup variant="flush">
                   <ListGroup.Item>Trajanje: {w.duration} s</ListGroup.Item>
                   <ListGroup.Item>Koraki: {w.steps}</ListGroup.Item>
-                  <ListGroup.Item>Razdalja: {w.distance} km</ListGroup.Item>
+                  <ListGroup.Item>Razdalja: {Number(w.distance).toFixed(2)} km</ListGroup.Item>
                   <ListGroup.Item>Kalorije: {w.calories}</ListGroup.Item>
                   <ListGroup.Item>
-                    GPS: {(w.route && w.route.length > 0)
-                      ? `${w.route[0].lat}, ${w.route[0].lon}`
+                    GPS: {(w.route && Array.isArray(w.route) && w.route.length > 0)
+                      ? `${w.route[0].lat}, ${w.route[0].lon} ...`
                       : 'Ni podatka'}
                   </ListGroup.Item>
                 </ListGroup>
