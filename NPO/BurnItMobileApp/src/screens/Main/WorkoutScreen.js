@@ -142,7 +142,8 @@ function WorkoutScreen() {
           return;
         }
 
-        await connectMQTT();
+        const userId = await AsyncStorage.getItem('userToken'); // ali pridobi iz AuthContext, če ga imaš
+        await connectMQTT(userId);
 
         pedometerSubscription.current = Pedometer.watchStepCount(result => {
           setSteps(result.steps);
