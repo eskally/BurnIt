@@ -18,6 +18,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.eskally.burnit",
       "infoPlist": {
+        "NSMotionUsageDescription": "Ta aplikacija uporablja pedometer za štetje korakov med vadbo.",
         "NSCameraUsageDescription": "Aplikacija potrebuje dostop do kamere za preverjanje obraza.",
         "ITSAppUsesNonExemptEncryption": false
       }
