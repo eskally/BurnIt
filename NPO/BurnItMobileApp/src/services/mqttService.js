@@ -10,7 +10,7 @@ let client = null;
 
 export const connectMQTT = async (userId) => {
   const mqttClient = new Client({
-    uri: `ws://${LOCAL_IP}:8083/mqtt`,// ali IP če testiraš na fizični napravi
+    uri: `ws://${LOCAL_IP}:8083/mqtt`,
     clientId: 'burnit-mobile-' + (userId || Math.random().toString(16).substr(2, 8)),
     storage: {
       setItem: async (key, item) => null,
@@ -31,9 +31,9 @@ export const connectMQTT = async (userId) => {
     if (userId) {
       publishMQTT('burnit/presence', { userId, status: 'online' });
     }
-    console.log('✅ Povezava na MQTT vzpostavljena');
+    console.log('Povezava na MQTT vzpostavljena');
   } catch (error) {
-    console.error('❌ Napaka pri povezavi na MQTT:', error);
+    console.error('Napaka pri povezavi na MQTT:', error);
   }
 };
 
@@ -43,9 +43,9 @@ export const publishMQTT = async (topic, payload) => {
     const message = new Message(JSON.stringify(payload));
     message.destinationName = topic;
     client.send(message);
-    console.log('📤 Poslano MQTT:', topic, payload); // <-- preveri, če to vidiš v logu!
+    console.log('Poslano MQTT:', topic, payload); 
   } catch (e) {
-    console.error('❌ Napaka pri pošiljanju MQTT:', e);
+    console.error('Napaka pri pošiljanju MQTT:', e);
   }
 };
 
@@ -53,6 +53,6 @@ export const disconnectMQTT = () => {
   if (client) {
     client.disconnect();
     client = null;
-    console.log('🛑 MQTT odklopljen');
+    console.log('MQTT odklopljen');
   }
 };

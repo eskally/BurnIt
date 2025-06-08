@@ -10,8 +10,8 @@ PORT = 1883
 TOPIC = "burnit/workout/data"
 PRESENCE_TOPIC = "burnit/presence"
 
-# JWT token uporabnice
-TOKEN = "TVOJ_JWT_TOKEN_TUKAJ"
+# JWT token uporabnika
+TOKEN = "JWT_TOKEN"
 
 # Backend API URL
 API_URL = "http://backend:5001/api/workouts"
@@ -46,7 +46,7 @@ def on_message(client, userdata, msg):
 
         token = payload.pop("token", None)
         if not token:
-            print("❌ Manjka JWT token!")
+            print("Manjka JWT token!")
             return
 
         headers = {
@@ -55,10 +55,10 @@ def on_message(client, userdata, msg):
         }
 
         response = requests.post(API_URL, json=payload, headers=headers)
-        print("✅ Status:", response.status_code)
-        print("🔁 Odziv:", response.text)
+        print("Status:", response.status_code)
+        print("Odziv:", response.text)
     except Exception as e:
-        print("💥 Napaka pri obdelavi sporočila:", e)
+        print("Napaka pri obdelavi sporočila:", e)
 
 client = mqtt.Client(client_id="burnit-mqtt-listener", protocol=mqtt.MQTTv311)
 client.on_connect = on_connect
