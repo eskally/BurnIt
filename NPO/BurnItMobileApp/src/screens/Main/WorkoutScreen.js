@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: '50%',
+    height: '45%',
     backgroundColor: '#7B61FF', // vijolična
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,

@@ -21,7 +21,7 @@ router.post('/', authMiddleware, async (req, res) => {
     if (Array.isArray(req.body)) {
       return res.status(400).json({ message: 'Array ni dovoljen, pošlji en workout objekt.' });
     }
-    const { duration, steps, distance, calories, gps, timestamp } = req.body;
+    const { duration, steps, distance, calories, gps, timestamp, route } = req.body;
     const workout = new Workout({
       userId: req.user.id,
       duration,
@@ -29,7 +29,8 @@ router.post('/', authMiddleware, async (req, res) => {
       distance,
       calories,
       gps,
-      timestamp
+      timestamp,
+      route
     });
     await workout.save();
     res.status(201).json({ message: 'Vadba shranjena', workout });
