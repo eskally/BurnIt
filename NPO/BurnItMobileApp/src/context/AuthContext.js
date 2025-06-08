@@ -5,14 +5,14 @@ import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import { LOCAL_IP } from '@env';
 
-const AuthContext = createContext(null);
+const AuthContext = createContext(null); 
 
 export const AuthProvider = ({ children }) => {
-  const [userToken, setUserToken] = useState(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [userToken, setUserToken] = useState(null); // Stanje za shranjevanje JWT tokena
+  const [isLoading, setIsLoading] = useState(false); // Stanje za nalaganje
+  const [error, setError] = useState(null); // Stanje za napake
 
-  const authContextValue = useMemo(
+  const authContextValue = useMemo( // Funkcija za ustvarjanje konteksta
     () => ({
       signIn: async (username, password) => {
         setIsLoading(true);
@@ -22,9 +22,9 @@ export const AuthProvider = ({ children }) => {
 
           setUserToken(response.token);
           await AsyncStorage.setItem('userToken', response.token);
-          console.log("💾 JWT token shranjen:", response.token);
+          console.log("JWT token shranjen:", response.token);
 
-          // 📲 Pridobi in pošlji expo push token
+          // Pridobi in pošlji expo push token
           if (Device.isDevice) {
             const { status: existingStatus } = await Notifications.getPermissionsAsync();
             let finalStatus = existingStatus;
@@ -36,7 +36,7 @@ export const AuthProvider = ({ children }) => {
               const expoPushToken = (await Notifications.getExpoPushTokenAsync({
                 projectId: '9c7746e1-c1e1-4947-ab63-547a04dcb404'
               })).data;
-              console.log('📱 Expo token:', expoPushToken);
+              console.log('Expo token:', expoPushToken);
 
               await fetch(`http://${LOCAL_IP}:5001/api/users/push-token`, {
                 method: 'POST',
@@ -85,7 +85,7 @@ export const AuthProvider = ({ children }) => {
   );
 
   return (
-    <AuthContext.Provider value={authContextValue}>
+    <AuthContext.Provider value={authContextValue}> 
       {children}
     </AuthContext.Provider>
   );

@@ -1,7 +1,7 @@
 import { LOCAL_IP } from '@env';
 
 
-export const sendWorkoutData = async (token, workout) => {
+export const sendWorkoutData = async (token, workout) => { // Funkcija za pošiljanje podatkov o vadbi na backend
   try {
     const response = await fetch(`http://${LOCAL_IP}:5001/api/workouts`, {
       method: 'POST',
@@ -22,7 +22,7 @@ export const sendWorkoutData = async (token, workout) => {
 const ORV_API = "http://localhost:5003";  // Docker ORV API
 const RAIN_API = "http://localhost:5001"; // Backend API
 
-export const verifyFaceWithORV = async (imagePickerResult) => {
+export const verifyFaceWithORV = async (imagePickerResult) => { // Funkcija za pošiljanje slike na ORV API za verifikacijo
   const formData = new FormData();
   formData.append("image", {
     uri: imagePickerResult.uri,
@@ -39,7 +39,7 @@ export const verifyFaceWithORV = async (imagePickerResult) => {
   return res.json();
 };
 
-export const confirm2FASession = async (sessionToken, success) => {
+export const confirm2FASession = async (sessionToken, success) => { // Funkcija za potrditev 2FA seje
   const res = await fetch(`${RAIN_API}/api/2fa/verify`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

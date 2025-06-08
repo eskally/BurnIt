@@ -1,14 +1,13 @@
-// src/api/auth.js
 import { LOCAL_IP } from '@env';
 
-const API_BASE_URL = `http://${LOCAL_IP}:5001`; // Prilagodi, če uporabljaš drugo domeno/IP
+const API_BASE_URL = `http://${LOCAL_IP}:5001`; 
 
 // Prijava uporabnika z email + geslom
 export const loginUser = async (email, password) => {
   console.log('API Call: Logging in user:', email);
 
-  try {
-    const response = await fetch(`${API_BASE_URL}/api/users/login`, {
+  try { 
+    const response = await fetch(`${API_BASE_URL}/api/users/login`, {  // Endpoint za prijavo
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -21,7 +20,7 @@ export const loginUser = async (email, password) => {
       throw new Error(errorData.message || 'Prijava ni uspela.');
     }
 
-    const data = await response.json();
+    const data = await response.json(); // Preveri, če je odgovor uspešen
     console.log('API Response: Login Success');
     return data;
 
@@ -38,12 +37,12 @@ export const registerUser = async (name, email, password) => {
   console.log('API Call: Registering user:', name, email);
 
   try {
-    const response = await fetch(`${API_BASE_URL}/api/users/register`, {
+    const response = await fetch(`${API_BASE_URL}/api/users/register`, { // Endpoint za registracijo
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ name, email, password })
+      body: JSON.stringify({ name, email, password }) 
     });
 
     if (!response.ok) {
@@ -61,7 +60,7 @@ export const registerUser = async (name, email, password) => {
   }
 };
 
-// Prepoznavo obraza – simulirano
+// Prepoznavo obraza - simulacija API klica ni več potrebna
 export const faceRecognitionCheck = async (imageData) => {
   console.log('API Call: Performing face recognition...');
   // Simulacija API klica

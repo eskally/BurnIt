@@ -1,20 +1,17 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
-require('dotenv').config(); // Za dostop do JWT_SECRET
+require('dotenv').config();
 
 // Funkcija za generiranje JWT žetona
 const createToken = (id) => {
-    // JWT_SECRET mora biti definiran v .env datoteki!
     const jwtSecret = process.env.JWT_SECRET;
     if (!jwtSecret) {
         console.error("FATAL ERROR: JWT_SECRET is not defined in .env file");
-        // V realni aplikaciji bi tukaj vrgli napako ali logirali resno opozorilo
-        // Za zdaj vrnemo null, a to ni varna praksa za produkcijo.
         return null;
     }
     // Žeton podpišemo z ID-jem uporabnika in našo skrivnostjo. Veljaven naj bo 1 uro.
     return jwt.sign({ id }, jwtSecret, {
-        expiresIn: '1h' // Primer: žeton poteče čez 1 uro
+        expiresIn: '1h' // žeton poteče čez 1 uro
     });
 };
 
@@ -33,14 +30,14 @@ exports.registerUser = async (req, res) => {
         const newUser = new User({ name, email, password });
         await newUser.save();
 
-        // Ne pošiljaj gesla nazaj!
+        // Ne pošilja gesla nazaj
         res.status(201).json({
             message: 'Uporabnik uspešno registriran.',
             user: { id: newUser._id, name: newUser.name, email: newUser.email }
         });
 
     } catch (error) {
-        // Boljše obravnavanje napak (npr. validacijske napake iz modela)
+        // Obravnava napak pri registraciji
         let errors = {};
         if (error.code === 11000) { // Koda za duplikat ključa (email)
              errors.email = 'Uporabnik s tem emailom že obstaja.';

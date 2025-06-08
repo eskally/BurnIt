@@ -23,20 +23,20 @@ def preprocess_image(image_bytes):
     img_array = np.array(img) / 255.0  # normalizacija
     return np.expand_dims(img_array, axis=0)
 
-@app.route('/')
+@app.route('/') # Glavna stran API-ja
 def index():
     return "Hello from the ORV Face Recognition API!"
 
-@app.route('/health', methods=['GET'])
+@app.route('/health', methods=['GET']) # Preverjanje zdravja API-ja
 def health_check():
     return jsonify({"status": "OK", "message": "ORV API is running"}), 200
 
-@app.route('/api/orv/verify', methods=['POST'])
+@app.route('/api/orv/verify', methods=['POST']) # Endpoint za preverjanje obraza
 def verify_face():
     print(">>> ZAČETEK verify_face() <<<", flush=True)
     print("request.files pred pogojem:", request.files, flush=True)
     print("request.form pred pogojem:", request.form, flush=True)
-    if 'image' not in request.files or 'sessionToken' not in request.form:
+    if 'image' not in request.files or 'sessionToken' not in request.form: # Preveri, če so prisotni potrebni podatki
         return jsonify({ "success": False, "message": "Slika ali sessionToken manjka." }), 400
 
     image_file = request.files['image']
@@ -47,19 +47,19 @@ def verify_face():
         print("Content-Type:", image_file.content_type)
         image_data = image_file.read()
         print("Velikost slike (bytes):", len(image_data))
-        input_tensor = preprocess_image(image_data)
+        input_tensor = preprocess_image(image_data) # Predprocesiranje slike
         print("Oblika input_tensor:", input_tensor.shape)
-        predictions = model(input_tensor)
+        predictions = model(input_tensor) # Napovedi modela
         print("Predictions:", predictions)
-        output = predictions['output_0'].numpy()
-        predicted_index = np.argmax(output[0])
-        confidence = output[0][predicted_index]
-        label = CLASS_NAMES[predicted_index]
+        output = predictions['output_0'].numpy() # Pridobi izhod iz modela
+        predicted_index = np.argmax(output[0]) # Najdi indeks najbolj verjetnega razreda
+        confidence = output[0][predicted_index] # Zaupanje za napoved
+        label = CLASS_NAMES[predicted_index] # Pridobi ime razreda
 
         print(f"Prepoznan obraz: {label} (zaupanje: {confidence:.2f})")
         print(f"Confidence: {confidence}, pogoj za 2FA: {confidence >= 0.8}")
 
-        if confidence >= 0.8:
+        if confidence >= 0.8: # Če je zaupanje dovolj visoko
             # Pridobi ime uporabnika iz sessionToken
             session_info_url = f"http://backend:5000/api/2fa/session-info?token={session_token}"
             session_info_resp = requests.get(session_info_url)
@@ -74,7 +74,7 @@ def verify_face():
 
             print(f"Prepoznan label: {label}, uporabnik iz seje: {user_name}")
 
-            if label != user_name:
+            if label != user_name: # Če prepoznani obraz ne ustreza uporabniku v 2FA seji
                 return jsonify({
                     "success": False,
                     "label": label,

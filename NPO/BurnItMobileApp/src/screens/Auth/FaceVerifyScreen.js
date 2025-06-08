@@ -12,7 +12,7 @@ export default function FaceVerifyScreen({ route, navigation }) {
   const [loading, setLoading] = useState(false);
   const [hasPermission, setHasPermission] = useState(null);
 
-  useEffect(() => {
+  useEffect(() => { // Preverimo dovoljenja za kamero ob nalaganju zaslona
     (async () => {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
       setHasPermission(status === 'granted');
@@ -22,7 +22,7 @@ export default function FaceVerifyScreen({ route, navigation }) {
     })();
   }, []);
 
-  const pickImage = async () => {
+  const pickImage = async () => { // Funkcija za zajem slike iz kamere
     if (!hasPermission) {
       Alert.alert("Napaka", "Dostop do kamere ni bil odobren.");
       return;
@@ -48,7 +48,7 @@ export default function FaceVerifyScreen({ route, navigation }) {
     }
   };
 
-  const verifyFace = async (uri) => {
+  const verifyFace = async (uri) => { // Funkcija za pošiljanje slike na ORV API za verifikacijo
     setLoading(true);
     try {
       const formData = new FormData();

@@ -20,7 +20,7 @@ function authMiddleware(req, res, next) {
   }
 }
 
-// 🔸 START 2FA SESSION
+// START 2FA SESSION
 router.post('/start', authMiddleware, async (req, res) => {
   const sessionToken = crypto.randomUUID();
 
@@ -67,7 +67,6 @@ router.post('/start', authMiddleware, async (req, res) => {
   }
 });
 
-// Dodaj authMiddleware če še ni dodan
 router.get('/hasPending', authMiddleware, async (req, res) => {
   const session = await TwoFA.findOne({
     userId: req.user.id,

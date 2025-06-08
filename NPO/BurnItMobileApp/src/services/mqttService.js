@@ -8,10 +8,10 @@ global.Buffer = Buffer;
 
 let client = null;
 
-export const connectMQTT = async (userId) => {
+export const connectMQTT = async (userId) => { // Funkcija za povezavo na MQTT strežnik
   const mqttClient = new Client({
     uri: `ws://${LOCAL_IP}:8083/mqtt`,
-    clientId: 'burnit-mobile-' + (userId || Math.random().toString(16).substr(2, 8)),
+    clientId: 'burnit-mobile-' + (userId || Math.random().toString(16).substr(2, 8)), // Ustvarimo unikatno ID za klienta
     storage: {
       setItem: async (key, item) => null,
       getItem: async (key) => null,
@@ -19,7 +19,7 @@ export const connectMQTT = async (userId) => {
     },
   });
 
-  mqttClient.on('connectionLost', (responseObject) => {
+  mqttClient.on('connectionLost', (responseObject) => { // Dogodek, ko se izgubi povezava
     if (responseObject.errorCode !== 0 && userId) {
       publishMQTT('burnit/presence', { userId, status: 'offline' });
     }
@@ -28,7 +28,7 @@ export const connectMQTT = async (userId) => {
   try {
     await mqttClient.connect();
     client = mqttClient;
-    if (userId) {
+    if (userId) { // Če imamo userId, pošljemo sporočilo o prisotnosti
       publishMQTT('burnit/presence', { userId, status: 'online' });
     }
     console.log('Povezava na MQTT vzpostavljena');
@@ -37,7 +37,7 @@ export const connectMQTT = async (userId) => {
   }
 };
 
-export const publishMQTT = async (topic, payload) => {
+export const publishMQTT = async (topic, payload) => { // Funkcija za pošiljanje sporočil na MQTT strežnik
   if (!client) return;
   try {
     const message = new Message(JSON.stringify(payload));

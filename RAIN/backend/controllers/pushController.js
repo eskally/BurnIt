@@ -20,9 +20,9 @@ async function send2FAPushNotification(userId, sessionToken) {
     for (let chunk of chunks) {
       await expo.sendPushNotificationsAsync(chunk);
     }
-    console.log("📨 Push obvestilo poslano:", message);
+    console.log("Push obvestilo poslano:", message);
   } catch (err) {
-    console.error('❌ Napaka pri pošiljanju push:', err);
+    console.error('Napaka pri pošiljanju push:', err);
   }
 }
 

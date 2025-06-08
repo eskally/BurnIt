@@ -56,7 +56,7 @@ function WorkoutScreen() {
     let pedometerSub;
     let isMounted = true;
 
-    const subscribePedometer = async () => {
+    const subscribePedometer = async () => { // Preveri dovoljenja za pedometer
       if (Platform.OS === 'android' || Platform.OS === 'ios') {
       try {
         const { status } = await Pedometer.requestPermissionsAsync();
@@ -133,7 +133,7 @@ function WorkoutScreen() {
   //#endregion
 
   //#region Senzorski podatki
-  useEffect(() => {
+  useEffect(() => { // Pridobi dovoljenja za lokacijo ob zagonu
     if (isTracking) {
       (async () => {
         let { status } = await Location.requestForegroundPermissionsAsync();
@@ -162,7 +162,7 @@ function WorkoutScreen() {
 
           const token = await AsyncStorage.getItem('userToken');
           if (token) {
-            setWorkoutData(prev => [
+            setWorkoutData(prev => [ // dodaj novo vadbo v array
               ...prev,
               {
                 duration: Math.floor((Date.now() - startTime) / 1000),
@@ -174,21 +174,21 @@ function WorkoutScreen() {
               }
             ]);
           }
-        }, 1000);
-      })();
-    } else {
+        }, 1000); 
+      })(); 
+    } else { // Ustavi sledenje in MQTT povezavo
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;
         disconnectMQTT();
       }
-      if (pedometerSubscription.current) {
+      if (pedometerSubscription.current) { // Ustavi pedometer subscription
         pedometerSubscription.current.remove();
         pedometerSubscription.current = null;
       }
     }
 
-    return () => {
+    return () => { // Očisti interval in pedometer subscription ob unmountu
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;
@@ -199,9 +199,9 @@ function WorkoutScreen() {
       }
       disconnectMQTT();
     };
-  }, [isTracking]);
+  }, [isTracking]); 
 
-   useEffect(() => {
+   useEffect(() => { // Sledi lokaciji vsakih 5 sekund, če je isTracking true
   let interval;
   if (isTracking) {
     interval = setInterval(async () => {
@@ -222,17 +222,17 @@ function WorkoutScreen() {
       }
     }, 5000); // vsakih 5 sekund
   }
-  return () => {
+  return () => { // Očisti interval ob unmountu ali spremembi isTracking
     if (interval) clearInterval(interval);
   };
 }, [isTracking]);
 
-  const sendAllWorkoutData = async (
+  const sendAllWorkoutData = async ( // funkcija za pošiljanje vseh podatkov o vadbi
     workoutDataToSend = workoutData,
     stepsToSend = steps,
     totalDistanceToSend = totalDistance,
     routePointsToSend = routePoints
-  ) => {
+  ) => { // Preveri, če je uporabnik prijavljen in pošlji podatke
     const token = await AsyncStorage.getItem('userToken');
     if (token && workoutDataToSend.length > 0) {
       const totalDuration = workoutDataToSend[workoutDataToSend.length - 1]?.duration || 0;
@@ -315,7 +315,7 @@ function WorkoutScreen() {
   };
 
 
-  useLayoutEffect(() => {
+  useLayoutEffect(() => { 
     navigation.setOptions({
       headerRight: () => (
         <TouchableOpacity onPress={signOut} style={{ marginRight: 16 }}>

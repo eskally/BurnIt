@@ -15,7 +15,7 @@ services:
     volumes:
       # Poveže konfiguracijsko datoteko (samo za branje)
       - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
-      # Poveže mapo za podatke (vztrajnost)
+      # Poveže mapo za podatke 
       - ./mosquitto/data:/mosquitto/data:rw
     networks:
       - burnit_net # Poveži v skupno omrežje
@@ -32,12 +32,9 @@ services:
       # Uporabi imenovani volumen za shranjevanje podatkov baze
       - mongo_data:/data/db
     environment:
-      # Nastavitve za root uporabnika (trenutno ni potrebno za testiranje)
-      # MONGO_INITDB_ROOT_USERNAME: admin
-      # MONGO_INITDB_ROOT_PASSWORD: geslo
-      MONGO_INITDB_DATABASE: BurnItDB # Ime baze, ki jo lahko ustvari ob prvem zagonu
+      MONGO_INITDB_DATABASE: BurnItDB 
     networks:
-      - burnit_net # Poveže v skupno omrežje
+      - burnit_net 
 
   # --- Backend Aplikacija (Node.js) ---
   backend:
@@ -51,7 +48,7 @@ services:
       # Vrata, ki jih izpostavi backend (5001 na hostu -> 5000 v kontejnerju)
       - "5001:5000"
     environment:
-      # Vrednost bo vzeta iz .env datoteke v korenu projekta (BurnIt/.env)
+      # Vrednost bo vzeta iz .env datoteke v korenu projekta 
       MONGODB_URI: ${MONGODB_URI}
       PORT: 5000 
       MQTT_BROKER_URL: "mqtt://mosquitto:1883" 
@@ -60,19 +57,19 @@ services:
       - mongo
       - mosquitto
     networks:
-      - burnit_net # Poveže v skupno omrežje
+      - burnit_net 
 
   # --- Frontend Aplikacija (React) ---
   frontend:
     container_name: frontend_burnit
-    # Zgradi sliko iz Dockerfila v mapi RAIN/frontend (Dockerfile še moraš ustvariti!)
+    # Zgradi sliko iz Dockerfila v mapi RAIN/frontend 
     build:
       context: ./RAIN/frontend
       dockerfile: Dockerfile 
     restart: unless-stopped
     ports:
       # Vrata za React 
-      - "3000:3000" #za React dev server
+      - "3000:3000" 
     environment:
        REACT_APP_API_URL: "http://localhost:5001" # URL, preko katerega frontend dostopa do backenda
     depends_on:
@@ -91,7 +88,6 @@ services:
       # Port, na katerem posluša ORV API (npr. 5002 na hostu -> 5001 v kontejnerju, kot je v app.py)
       - "5003:5001"
     environment:
-      # FLASK_ENV: development # Ali production
       # MODEL_PATH: /app/model_files/face_model.h5 # Pot do modela
       PORT: 5001 # Port znotraj kontejnerja
   

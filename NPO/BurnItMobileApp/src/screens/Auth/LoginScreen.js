@@ -8,7 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Alert // Dodano za prikaz napak
+  Alert 
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../context/AuthContext';
@@ -19,7 +19,7 @@ import { COLORS, SIZES, FONTS } from '../../styles/theme';
 function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const { signIn, isLoading, error, clearError } = useAuth(); // Dodaj error in clearError
+  const { signIn, isLoading, error, clearError } = useAuth(); 
 
   const handleLogin = async () => {
     clearError(); // Počisti prejšnje napake
@@ -47,7 +47,6 @@ function LoginScreen({ navigation }) {
             value={email}
             onChangeText={setEmail}
             placeholder="Vnesite email"
-            // error={error && error.includes('uporabniško ime') ? error : null} // Primer prikaza specifične napake
           />
 
           <CustomInput
@@ -56,7 +55,6 @@ function LoginScreen({ navigation }) {
             onChangeText={setPassword}
             placeholder="Vnesite geslo"
             secureTextEntry
-            // error={error && error.includes('geslo') ? error : null} // Primer prikaza specifične napake
           />
 
           {error && ( // Prikaz splošne napake pod polji
@@ -75,8 +73,6 @@ function LoginScreen({ navigation }) {
               Nimate računa? <Text style={styles.registerLink}>Registrirajte se</Text>
             </Text>
           </TouchableOpacity>
-           {/* TODO: Gumb za 2FA s prepoznavo obraza - kasneje */}
-           {/* <CustomButton title="Prijava z obrazom" onPress={() => {}} style={styles.faceButton} /> */}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -124,12 +120,12 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     fontWeight: 'bold',
   },
-  errorText: { // Dodan stil za napake
+  errorText: { 
       color: COLORS.error,
       textAlign: 'center',
       marginBottom: SIZES.margin,
   },
-  faceButton: { // Primer stila za Face ID gumb
+  faceButton: { 
       backgroundColor: COLORS.accent,
       marginTop: SIZES.margin,
       width: '100%',

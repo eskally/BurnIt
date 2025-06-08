@@ -1,14 +1,14 @@
 // src/styles/theme.js
 export const COLORS = {
-    primary: '#7B61FF', // Živahna koralna/oranžna
-    secondary: '#14102a', // Topla rumena
+    primary: '#7B61FF', 
+    secondary: '#14102a', 
     accent: '#292055', 
-    background: '#F8F9FA', // Svetlo siva/bela
-    text: '#343A40', // Temno siva za besedilo
-    textLight: '#6C757D', // Svetlejša siva
+    background: '#F8F9FA', 
+    text: '#343A40', 
+    textLight: '#6C757D', 
     white: '#FFFFFF',
     black: '#000000',
-    error: '#A30000', // Rdeča za napake
+    error: '#A30000', 
     inputBackground: '#FFFFFF',
     inputBorder: '#CED4DA',
     disabled: '#ADB5BD',
