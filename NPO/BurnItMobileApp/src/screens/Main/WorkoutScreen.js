@@ -58,17 +58,25 @@ function WorkoutScreen() {
 
     const subscribePedometer = async () => {
       try {
-        // Zahtevaj dovoljenje za pedometer (samo na Android/iOS)
-        if (Platform.OS === 'android' || Platform.OS === 'ios') {
+        // Najprej preveri, če je že granted
+        const { status: existingStatus } = await Pedometer.getPermissionsAsync();
+        console.log('Pedometer existing permission status:', existingStatus);
+
+        let finalStatus = existingStatus;
+        if (existingStatus !== 'granted') {
+          // Če ni granted, zaprosi za dovoljenje
           const { status } = await Pedometer.requestPermissionsAsync();
-          console.log('Pedometer permission status:', status);
-          if (status !== 'granted') {
-            Alert.alert('Napaka', 'Dovoljenje za štetje korakov ni bilo odobreno.');
-            return;
-          }
+          finalStatus = status;
+          console.log('Pedometer requested permission status:', finalStatus);
         }
-        // Začni spremljati korake
+
+        if (finalStatus !== 'granted') {
+          Alert.alert('Napaka', `Dovoljenje za štetje korakov ni bilo odobreno (status: ${finalStatus}).`);
+          return;
+        }
+
         pedometerSub = Pedometer.watchStepCount(result => {
+          console.log('Koraki:', result.steps);
           if (isMounted) setSteps(result.steps);
         });
       } catch (e) {
@@ -87,52 +95,6 @@ function WorkoutScreen() {
     };
   }, [isTracking]);
 
-  //#region 2fa useEffect
-  useEffect(() => {
-    // Preveri ali ima uporabnik pending 2FA sejo in shrani sessionToken
-    const checkPending2FA = async () => {
-      try {
-        const userToken = await AsyncStorage.getItem('userToken');
-        if (!userToken) return;
-
-        const response = await fetch(`http://${LOCAL_IP}:5001/api/2fa/hasPending`, {
-          headers: {
-            Authorization: `Bearer ${userToken}`
-          }
-        });
-
-        const result = await response.json();
-        setIs2FAAvailable(result.pending);
-
-        if (result.pending && result.sessionToken) {
-          setSessionToken(result.sessionToken);
-          await AsyncStorage.setItem('sessionToken', result.sessionToken);
-          console.log("Pravi sessionToken (UUID) shranjen:", result.sessionToken);
-        } else {
-          setSessionToken('');
-          await AsyncStorage.removeItem('sessionToken');
-        }
-      } catch (error) {
-        setSessionToken('');
-        setIs2FAAvailable(false);
-        await AsyncStorage.removeItem('sessionToken');
-        console.error('Napaka pri preverjanju 2FA:', error);
-      }
-    };
-
-    // Ob zagonu preberi sessionToken iz AsyncStorage (če obstaja)
-    (async () => {
-      const token = await AsyncStorage.getItem('sessionToken');
-      console.log("Prebran sessionToken iz AsyncStorage:", token);
-      if (token) setSessionToken(token);
-    })();
-
-    checkPending2FA();
-    const interval = setInterval(checkPending2FA, 5000);
-    return () => clearInterval(interval);
-  }, []);
-  //#endregion
-
   //#region Senzorski podatki
   useEffect(() => {
     if (isTracking) {
@@ -144,10 +106,6 @@ function WorkoutScreen() {
         }
 
         await connectMQTT();
-
-        pedometerSubscription.current = Pedometer.watchStepCount(result => {
-          setSteps(result.steps);
-        });
 
         intervalRef.current = setInterval(async () => {
           setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
@@ -243,9 +201,9 @@ function WorkoutScreen() {
       const payload = {
         duration: totalDuration,
         steps: totalSteps,
-        distance: totalDistanceToSend,
+        distance: totalDistance,
         calories: totalCalories,
-        route: routePointsToSend,
+        route: routePoints,
         timestamp: new Date().toISOString()
       };
 
@@ -255,6 +213,52 @@ function WorkoutScreen() {
       publishMQTT('burnit/workout/data', JSON.stringify({ token, ...payload }));
     }
   };
+
+  //#region 2fa useEffect
+  useEffect(() => {
+    // Preveri ali ima uporabnik pending 2FA sejo in shrani sessionToken
+    const checkPending2FA = async () => {
+      try {
+        const userToken = await AsyncStorage.getItem('userToken');
+        if (!userToken) return;
+
+        const response = await fetch(`http://${LOCAL_IP}:5001/api/2fa/hasPending`, {
+          headers: {
+            Authorization: `Bearer ${userToken}`
+          }
+        });
+
+        const result = await response.json();
+        setIs2FAAvailable(result.pending);
+
+        if (result.pending && result.sessionToken) {
+          setSessionToken(result.sessionToken);
+          await AsyncStorage.setItem('sessionToken', result.sessionToken);
+          console.log("Pravi sessionToken (UUID) shranjen:", result.sessionToken);
+        } else {
+          setSessionToken('');
+          await AsyncStorage.removeItem('sessionToken');
+        }
+      } catch (error) {
+        setSessionToken('');
+        setIs2FAAvailable(false);
+        await AsyncStorage.removeItem('sessionToken');
+        console.error('Napaka pri preverjanju 2FA:', error);
+      }
+    };
+
+    // Ob zagonu preberi sessionToken iz AsyncStorage (če obstaja)
+    (async () => {
+      const token = await AsyncStorage.getItem('sessionToken');
+      console.log("Prebran sessionToken iz AsyncStorage:", token);
+      if (token) setSessionToken(token);
+    })();
+
+    checkPending2FA();
+    const interval = setInterval(checkPending2FA, 5000);
+    return () => clearInterval(interval);
+  }, []);
+  //#endregion
 
   const handleStartReset = () => {
     if (!hasStarted) {
