@@ -1,4 +1,6 @@
 import { LOCAL_IP } from '@env';
+const ORV_API = `http://${LOCAL_IP}:5003`;
+const RAIN_API = `http://${LOCAL_IP}:5001`;
 
 
 export const sendWorkoutData = async (token, workout) => {
@@ -18,9 +20,6 @@ export const sendWorkoutData = async (token, workout) => {
     throw err;
   }
 };
-
-const ORV_API = "http://localhost:5003";  // Docker ORV API
-const RAIN_API = "http://localhost:5001"; // Backend API
 
 export const verifyFaceWithORV = async (imagePickerResult) => {
   const formData = new FormData();

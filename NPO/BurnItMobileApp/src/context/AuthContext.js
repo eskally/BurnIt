@@ -1,8 +1,6 @@
 import React, { createContext, useState, useContext, useMemo } from 'react';
 import { loginUser, registerUser } from '../api/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Notifications from 'expo-notifications';
-import * as Device from 'expo-device';
 import { LOCAL_IP } from '@env';
 
 const AuthContext = createContext(null);
@@ -25,29 +23,29 @@ export const AuthProvider = ({ children }) => {
           console.log("💾 JWT token shranjen:", response.token);
 
           // 📲 Pridobi in pošlji expo push token
-          if (Device.isDevice) {
-            const { status: existingStatus } = await Notifications.getPermissionsAsync();
-            let finalStatus = existingStatus;
-            if (existingStatus !== 'granted') {
-              const { status } = await Notifications.requestPermissionsAsync();
-              finalStatus = status;
-            }
-            if (finalStatus === 'granted') {
-              const expoPushToken = (await Notifications.getExpoPushTokenAsync({
-                projectId: '9c7746e1-c1e1-4947-ab63-547a04dcb404'
-              })).data;
-              console.log('📱 Expo token:', expoPushToken);
+          // if (Device.isDevice) {
+          //   const { status: existingStatus } = await Notifications.getPermissionsAsync();
+          //   let finalStatus = existingStatus;
+          //   if (existingStatus !== 'granted') {
+          //     const { status } = await Notifications.requestPermissionsAsync();
+          //     finalStatus = status;
+          //   }
+          //   if (finalStatus === 'granted') {
+          //     const expoPushToken = (await Notifications.getExpoPushTokenAsync({
+          //       projectId: '9c7746e1-c1e1-4947-ab63-547a04dcb404'
+          //     })).data;
+          //     console.log('📱 Expo token:', expoPushToken);
 
-              await fetch(`http://${LOCAL_IP}:5001/api/users/push-token`, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Bearer ${response.token}`,
-                },
-                body: JSON.stringify({ expoPushToken }),
-              });
-            }
-          }
+          //     await fetch(`http://${LOCAL_IP}:5001/api/users/push-token`, {
+          //       method: 'POST',
+          //       headers: {
+          //         'Content-Type': 'application/json',
+          //         Authorization: `Bearer ${response.token}`,
+          //       },
+          //       body: JSON.stringify({ expoPushToken }),
+          //     });
+          //   }
+          // }
         } catch (e) {
           console.error("Login error:", e);
           setError(e.message || 'Prijava ni uspela.');

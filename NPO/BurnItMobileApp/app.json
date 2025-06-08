@@ -19,6 +19,9 @@
       "bundleIdentifier": "com.eskally.burnit",
       "infoPlist": {
         "NSCameraUsageDescription": "Aplikacija potrebuje dostop do kamere za preverjanje obraza.",
+        "NSMotionUsageDescription": "Aplikacija potrebuje dostop do gibanja za štetje korakov.",
+        "NSLocationWhenInUseUsageDescription": "Aplikacija potrebuje dostop do vaše lokacije za sledenje vadbi.",
+        "NSLocationAlwaysUsageDescription": "Aplikacija potrebuje dostop do vaše lokacije tudi v ozadju za sledenje vadbi.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },

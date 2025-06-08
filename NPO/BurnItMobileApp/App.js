@@ -3,25 +3,23 @@ import { StatusBar } from 'expo-status-bar';
 import { AuthProvider } from './src/context/AuthContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import * as Notifications from 'expo-notifications';
-import * as Device from 'expo-device';
 import { navigationRef } from './src/navigation/navigationRef';
 
 
 export default function App() {
   useEffect(() => {
-    registerForPushNotificationsAsync();
+    // registerForPushNotificationsAsync();
 
-    const subscription = Notifications.addNotificationResponseReceivedListener(response => {
-      const screen = response.notification.request.content.data.screen;
-      if (screen) {
-        setTimeout(() => {
-          navigationRef.current?.navigate(screen);
-        }, 500); // Da navigatorju čas, da se inicializira
-      }
-    });
+    // const subscription = Notifications.addNotificationResponseReceivedListener(response => {
+    //   const screen = response.notification.request.content.data.screen;
+    //   if (screen) {
+    //     setTimeout(() => {
+    //       navigationRef.current?.navigate(screen);
+    //     }, 500);
+    //   }
+    // });
 
-    return () => subscription.remove();
+    // return () => subscription.remove();
   }, []);
 
   return (

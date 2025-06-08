@@ -57,15 +57,17 @@ function WorkoutScreen() {
     let isMounted = true;
 
     const subscribePedometer = async () => {
-      if (Platform.OS === 'android' || Platform.OS === 'ios') {
       try {
-        const { status } = await Pedometer.requestPermissionsAsync();
-        console.log('Pedometer permission status:', status);
-        if (status !== 'granted') {
-          Alert.alert('Napaka', 'Dovoljenje za štetje korakov ni bilo odobreno.');
-          Alert.alert('Napaka', `Dovoljenje za štetje korakov ni bilo odobreno (status: ${status}).`);
-          return;
+        // Zahtevaj dovoljenje za pedometer (samo na Android/iOS)
+        if (Platform.OS === 'android' || Platform.OS === 'ios') {
+          const { status } = await Pedometer.requestPermissionsAsync();
+          console.log('Pedometer permission status:', status);
+          if (status !== 'granted') {
+            Alert.alert('Napaka', 'Dovoljenje za štetje korakov ni bilo odobreno.');
+            return;
+          }
         }
+        // Začni spremljati korake
         pedometerSub = Pedometer.watchStepCount(result => {
           if (isMounted) setSteps(result.steps);
         });
@@ -83,7 +85,6 @@ function WorkoutScreen() {
       isMounted = false;
       if (pedometerSub) pedometerSub.remove();
     };
-  }; 
   }, [isTracking]);
 
   //#region 2fa useEffect
