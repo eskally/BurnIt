@@ -40,31 +40,32 @@ router.post('/start', authMiddleware, async (req, res) => {
   }
 
   // 3. Pripravi in pošlji push notification
-  const message = {
-    to: user.expoPushToken,
-    title: 'Potrdi prijavo',
-    body: 'Tapni za preverjanje obraza',
-    data: {
-      screen: 'FaceVerifyScreen',
-      sessionToken: sessionToken
-    }
-  };
+  // const message = {
+  //   to: user.expoPushToken,
+  //   title: 'Potrdi prijavo',
+  //   body: 'Tapni za preverjanje obraza',
+  //   data: {
+  //     screen: 'FaceVerifyScreen',
+  //     sessionToken: sessionToken
+  //   }
+  // };
 
-  try {
-    const pushResponse = await axios.post('https://exp.host/--/api/v2/push/send', message, {
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      }
-    });
+  // try {
+  //   const pushResponse = await axios.post('https://exp.host/--/api/v2/push/send', message, {
+  //     headers: {
+  //       'Content-Type': 'application/json',
+  //       'Accept': 'application/json'
+  //     }
+  //   });
 
-    console.log(' Push notification poslana:', pushResponse.data);
+  //   console.log(' Push notification poslana:', pushResponse.data);
 
-    res.json({ token: sessionToken, pushSent: true });
-  } catch (error) {
-    console.error(' Napaka pri pošiljanju push:', error.response?.data || error.message);
-    res.json({ token: sessionToken, pushSent: false });
-  }
+  //   res.json({ token: sessionToken, pushSent: true });
+  // } catch (error) {
+  //   console.error(' Napaka pri pošiljanju push:', error.response?.data || error.message);
+  //   res.json({ token: sessionToken, pushSent: false });
+  // }
+  return res.status(200).json({ token: sessionToken, pushSent: false });
 });
 
 router.get('/hasPending', authMiddleware, async (req, res) => {
