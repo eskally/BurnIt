@@ -1,115 +1,84 @@
-# ./docker-compose.yml
-version: '3.8' 
-
+# BurnIt – vse storitve. Zagon: docker compose up -d --build
 services:
-  # --- MQTT Broker ---
+  # --- MQTT broker ---
   mosquitto:
     image: eclipse-mosquitto:2.0.18
     container_name: mosquitto_broker
     restart: unless-stopped
     ports:
-      # Standardni MQTT port
-      - "1883:1883"
-      # Port za WebSockets 
-      - "8083:8083"
+      - "1883:1883"   # MQTT
+      - "8083:8083"   # MQTT prek WebSocket (mobilna aplikacija)
     volumes:
-      # Poveže konfiguracijsko datoteko (samo za branje)
       - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
-      # Poveže mapo za podatke 
       - ./mosquitto/data:/mosquitto/data:rw
-    networks:
-      - burnit_net # Poveži v skupno omrežje
+    networks: [burnit_net]
 
-  # --- MongoDB Baza ---
+  # --- MongoDB ---
   mongo:
-    image: mongo:latest 
+    image: mongo:7
     container_name: mongodb_burnit
     restart: unless-stopped
     ports:
-      # Standardni MongoDB port 
       - "27017:27017"
     volumes:
-      # Uporabi imenovani volumen za shranjevanje podatkov baze
       - mongo_data:/data/db
     environment:
-      MONGO_INITDB_DATABASE: BurnItDB 
-    networks:
-      - burnit_net 
+      MONGO_INITDB_DATABASE: BurnItDB
+    networks: [burnit_net]
 
-  # --- Backend Aplikacija (Node.js) ---
+  # --- Backend API (Node.js / Express) ---
   backend:
     container_name: backend_burnit
-    # Zgradi sliko iz Dockerfila v mapi RAIN/backend
-    build:
-      context: ./RAIN/backend
-      dockerfile: Dockerfile
+    build: ./RAIN/backend
     restart: unless-stopped
     ports:
-      # Vrata, ki jih izpostavi backend (5001 na hostu -> 5000 v kontejnerju)
       - "5001:5000"
     environment:
-      # Vrednost bo vzeta iz .env datoteke v korenu projekta 
-      MONGODB_URI: ${MONGODB_URI}
-      PORT: 5000 
-      MQTT_BROKER_URL: "mqtt://mosquitto:1883" 
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017/BurnItDB}
       JWT_SECRET: ${JWT_SECRET}
-    depends_on:
-      - mongo
-      - mosquitto
-    networks:
-      - burnit_net 
+      PORT: 5000
+      ORV_API_URL: http://orv_api:5001
+      ORV_INTERNAL_KEY: ${ORV_INTERNAL_KEY:-}
+      REQUIRE_FACE_2FA: ${REQUIRE_FACE_2FA:-true}
+    depends_on: [mongo, mosquitto, orv_api]
+    networks: [burnit_net]
 
-  # --- Frontend Aplikacija (React) ---
+  # --- Spletna aplikacija (React / Vite) ---
   frontend:
     container_name: frontend_burnit
-    # Zgradi sliko iz Dockerfila v mapi RAIN/frontend 
-    build:
-      context: ./RAIN/frontend
-      dockerfile: Dockerfile 
+    build: ./RAIN/frontend
     restart: unless-stopped
     ports:
-      # Vrata za React 
-      - "3000:3000" 
-    environment:
-       REACT_APP_API_URL: "http://localhost:5001" # URL, preko katerega frontend dostopa do backenda
-    depends_on:
-      - backend # Frontend je odvisen od backenda
-    networks:
-      - burnit_net # Poveže v skupno omrežje
+      - "3000:3000"
+    depends_on: [backend]
+    networks: [burnit_net]
 
-   # --- ORV API Aplikacija (Python/Flask) ---
+  # --- Face ID API (Python / Flask + OpenCV) ---
   orv_api:
     container_name: orv_api_burnit
-    build:
-      context: ./ORV/FaceRecognitionAPI  # Pot do mape, kjer je Dockerfile za ORV
-      dockerfile: Dockerfile
+    build: ./ORV/FaceRecognitionAPI
     restart: unless-stopped
     ports:
-      # Port, na katerem posluša ORV API (npr. 5002 na hostu -> 5001 v kontejnerju, kot je v app.py)
       - "5003:5001"
     environment:
-      # MODEL_PATH: /app/model_files/face_model.h5 # Pot do modela
-      PORT: 5001 # Port znotraj kontejnerja
-  
-    networks:
-      - burnit_net
+      PORT: 5001
+      ORV_INTERNAL_KEY: ${ORV_INTERNAL_KEY:-}
+      FACE_MATCH_THRESHOLD: ${FACE_MATCH_THRESHOLD:-0.55}
+    networks: [burnit_net]
 
+  # --- MQTT → backend ---
   mqtt-listener:
     container_name: mqtt_listener
-    build:
-      context: ./mqtt-listener
-    depends_on:
-      - mosquitto
-      - backend
-    networks:
-      - burnit_net
+    build: ./mqtt-listener
+    restart: unless-stopped
+    environment:
+      API_URL: http://backend:5000/api/workouts
+    depends_on: [mosquitto, backend]
+    networks: [burnit_net]
 
-# --- Omrežja ---
-# Definira skupno omrežje, da se kontejnerji lahko "pogovarjajo" med seboj preko imen storitev
 networks:
   burnit_net:
-    driver: bridge # Standardni gonilnik za omrežje
+    driver: bridge
 
-# --- Volumni ---
 volumes:
-  mongo_data: # Podatki bodo shranjeni v Dockerju in ne bodo izgubljeni ob odstranitvi kontejnerja
+  mongo_data:

@@ -1,16 +1,16 @@
 const jwt = require('jsonwebtoken');
+const { jwtSecret } = require('../config');
 
-module.exports = function(req, res, next) { // Middleware for JWT authentication
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1]; 
-
-  if (!token) return res.sendStatus(401);
+// Preveri JWT v glavi "Authorization: Bearer <token>"
+module.exports = function authenticate(req, res, next) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) return res.status(401).json({ message: 'Manjka žeton za prijavo.' });
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded;
+    req.user = jwt.verify(token, jwtSecret);
     next();
-  } catch (err) {
-    res.sendStatus(403);
+  } catch {
+    res.status(401).json({ message: 'Seja je potekla. Prijavi se znova.' });
   }
 };
