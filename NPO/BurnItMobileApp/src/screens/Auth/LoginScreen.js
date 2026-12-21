@@ -1,135 +1,40 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Alert 
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, Text, View } from 'react-native';
+import AuthLayout from './AuthLayout';
+import { Banner, Button, Input } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
-import CustomButton from '../../components/CustomButton';
-import CustomInput from '../../components/CustomInput';
-import { COLORS, SIZES, FONTS } from '../../styles/theme';
+import { C } from '../../theme';
 
-function LoginScreen({ navigation }) {
+export default function LoginScreen({ navigation }) {
+  const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const { signIn, isLoading, error, clearError } = useAuth(); 
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = async () => {
-    clearError(); // Počisti prejšnje napake
-    if (!email || !password) {
-       Alert.alert('Napaka', 'Prosimo, vnesite email in geslo.');
-       return;
+  const submit = async () => {
+    if (!email || !password) { setError('Vnesi e-pošto in geslo.'); return; }
+    setLoading(true);
+    setError(null);
+    try {
+      await signIn(email, password);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
     }
-    await signIn(email, password);
-    // Če je prijava uspešna, bo AuthContext poskrbel za preusmeritev
-    // Če pride do napake, jo prikažemo spodaj
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
-      >
-        <ScrollView contentContainerStyle={styles.scrollView}>
-          <Text style={styles.title}>Dobrodošli v BurnIt! 🔥</Text>
-          <Text style={styles.subtitle}>Prijavite se za nadaljevanje</Text>
-
-          <CustomInput
-            label="Email"
-            value={email}
-            onChangeText={setEmail}
-            placeholder="Vnesite email"
-          />
-
-          <CustomInput
-            label="Geslo"
-            value={password}
-            onChangeText={setPassword}
-            placeholder="Vnesite geslo"
-            secureTextEntry
-          />
-
-          {error && ( // Prikaz splošne napake pod polji
-            <Text style={styles.errorText}>{error}</Text>
-          )}
-
-          <CustomButton
-            title="Prijava"
-            onPress={handleLogin}
-            loading={isLoading}
-            style={styles.loginButton}
-          />
-
-          <TouchableOpacity onPress={() => navigation.navigate('Register')}>
-            <Text style={styles.registerText}>
-              Nimate računa? <Text style={styles.registerLink}>Registrirajte se</Text>
-            </Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <AuthLayout title="Dobrodošli nazaj" subtitle="Prijavi se in nadaljuj s treningom." onBack={() => navigation.goBack()}>
+      {error && <Banner tone="error" icon="alert-circle-outline" text={error} />}
+      <Input label="E-pošta" icon="email-outline" value={email} onChangeText={setEmail} placeholder="ime@primer.si" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" />
+      <Input label="Geslo" icon="lock-outline" value={password} onChangeText={setPassword} placeholder="••••••••" secureTextEntry textContentType="password" onSubmitEditing={submit} returnKeyType="go" />
+      <Button title="Prijava" onPress={submit} loading={loading} style={{ marginTop: 8 }} />
+      <View style={{ flex: 1 }} />
+      <Pressable onPress={() => navigation.replace('Register')} style={{ paddingVertical: 20 }}>
+        <Text style={{ color: C.muted, textAlign: 'center' }}>Nimaš računa? <Text style={{ color: C.brand2, fontWeight: '700' }}>Registriraj se</Text></Text>
+      </Pressable>
+    </AuthLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  container: {
-    flex: 1,
-  },
-  scrollView: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: SIZES.padding * 1.5,
-    paddingBottom: SIZES.padding * 2,
-  },
-  title: {
-    ...FONTS.h1,
-    color: COLORS.primary,
-    marginBottom: SIZES.margin,
-    textAlign: 'center',
-  },
-  subtitle: {
-    ...FONTS.body,
-    color: COLORS.textLight,
-    marginBottom: SIZES.padding * 2,
-    textAlign: 'center',
-  },
-  loginButton: {
-    marginTop: SIZES.margin,
-    width: '100%',
-  },
-  registerText: {
-    ...FONTS.body,
-    color: COLORS.textLight,
-    marginTop: SIZES.padding,
-    textAlign: 'center',
-  },
-  registerLink: {
-    color: COLORS.primary,
-    fontWeight: 'bold',
-  },
-  errorText: { 
-      color: COLORS.error,
-      textAlign: 'center',
-      marginBottom: SIZES.margin,
-  },
-  faceButton: { 
-      backgroundColor: COLORS.accent,
-      marginTop: SIZES.margin,
-      width: '100%',
-  }
-});
-
-export default LoginScreen;

@@ -6,3 +6,20 @@ __pycache__/
 *.pyo
 .DS_Store
 venv/
+node_modules/
+dist/
+.expo/
+.env
+ORV/FaceRecognitionAPI/models/*.onnx
+
+# Lokalna Python okolja (Windows venv)
+install/
+tensorflow/
+# Podatki brokerja
+mosquitto/data/*.db
+# Stari model (40 MB) in fotografije obrazov – ne sodijo v git
+ORV/FaceRecognitionAPI/*.h5
+ORV/FaceRecognitionAPI/data/
+ORV/FaceRecognitionAPI/processed/
+# Lokalne nastavitve orodij
+.claude/

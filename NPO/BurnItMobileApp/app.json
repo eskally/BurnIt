@@ -2,15 +2,10 @@
   "expo": {
     "name": "BurnIt",
     "slug": "burnit",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
-    },
+    "userInterfaceStyle": "dark",
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -18,36 +13,66 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.eskally.burnit",
       "infoPlist": {
-        "NSCameraUsageDescription": "Aplikacija potrebuje dostop do kamere za preverjanje obraza.",
-        "ITSAppUsesNonExemptEncryption": false
+        "NSCameraUsageDescription": "BurnIt uporablja kamero za nastavitev Face ID in potrjevanje prijave z obrazom.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSLocationWhenInUseUsageDescription": "BurnIt uporablja lokacijo za beleženje poti med vadbo.",
+        "NSMotionUsageDescription": "BurnIt uporablja senzor gibanja za štetje korakov."
       }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FFFFFF"
+        "backgroundColor": "#0B0D12"
       },
       "package": "com.eskally.burnit",
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACTIVITY_RECOGNITION",
-        "android.permission.ACCESS_BACKGROUND_LOCATION"
+        "android.permission.ACTIVITY_RECOGNITION"
       ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-image-picker"
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "BurnIt uporablja kamero za Face ID.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "BurnIt uporablja lokacijo za beleženje poti med vadbo."
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#FF5A1F"
+        }
+      ],
+      "expo-font",
+      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 200,
+          "backgroundColor": "#0B0D12"
+        }
+      ]
     ],
     "extra": {
       "eas": {
         "projectId": "9c7746e1-c1e1-4947-ab63-547a04dcb404"
       }
     },
-    "owner": "eskally"
+    "owner": "eskally",
+    "backgroundColor": "#0B0D12"
   }
 }
