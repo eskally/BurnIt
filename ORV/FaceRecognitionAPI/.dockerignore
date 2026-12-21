@@ -1,0 +1,8 @@
+legacy/
+data/
+processed/
+model_tf/
+models/
+*.h5
+.venv/
+__pycache__/

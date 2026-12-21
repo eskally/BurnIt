@@ -34,3 +34,8 @@ yarn-error.*
 
 # typescript
 *.tsbuildinfo
+
+# Stari native mapi (SDK 53) – ustvari novi z `npx expo prebuild`
+.native-backup-sdk53/
+ios/
+android/

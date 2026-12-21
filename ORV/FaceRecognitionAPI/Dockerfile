@@ -1,23 +1,17 @@
-FROM python:3.10-slim
+FROM python:3.11-slim
 
-# Nastavi delovno mapo znotraj kontejnerja
 WORKDIR /app
 
-# Kopiraj requirements.txt in namesti odvisnosti
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Kopira preostanek aplikacijske kode v delovno mapo
-COPY . .
+# Prenesi ONNX modela (YuNet za zaznavo, SFace za prepoznavo) med gradnjo slike
+COPY download_models.py .
+RUN python download_models.py
 
-# Kopira SavedModel mapo v kontejner
-COPY model_tf ./model_tf
+COPY app.py face_engine.py ./
 
-# Izpostavi port, na katerem Flask aplikacija posluša
 EXPOSE 5001
+ENV PORT=5001
 
-# Definira okoljske spremenljivke 
-ENV FLASK_APP=app.py
-
-CMD ["python", "app.py"]
-
+CMD ["gunicorn", "-b", "0.0.0.0:5001", "-w", "2", "--timeout", "60", "app:app"]

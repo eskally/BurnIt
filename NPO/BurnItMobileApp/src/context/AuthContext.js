@@ -1,99 +1,91 @@
-import React, { createContext, useState, useContext, useMemo } from 'react';
-import { loginUser, registerUser } from '../api/auth';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-// import * as Notifications from 'expo-notifications';
-// import * as Device from 'expo-device';
-import { LOCAL_IP } from '@env';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api, setAuthToken, setUnauthorizedHandler } from '../lib/api';
+import { secure } from '../lib/storage';
+import { registerPushToken } from '../services/push';
 
-const AuthContext = createContext(null); 
+const TOKEN_KEY = 'burnit_token';
+const AuthContext = createContext(null);
 
-export const AuthProvider = ({ children }) => {
-  const [userToken, setUserToken] = useState(null); // Stanje za shranjevanje JWT tokena
-  const [isLoading, setIsLoading] = useState(false); // Stanje za nalaganje
-  const [error, setError] = useState(null); // Stanje za napake
+export function AuthProvider({ children }) {
+  const [token, setToken] = useState(null);
+  const [user, setUser] = useState(null);
+  const [booting, setBooting] = useState(true);
+  // Po registraciji uporabnika najprej popeljemo skozi nastavitev Face ID
+  const [needsFaceSetup, setNeedsFaceSetup] = useState(false);
 
-  const authContextValue = useMemo( // Funkcija za ustvarjanje konteksta
-    () => ({
-      signIn: async (username, password) => {
-        setIsLoading(true);
-        setError(null);
-        try {
-          const response = await loginUser(username, password);
+  const applyToken = useCallback(async (t) => {
+    setAuthToken(t);
+    setToken(t);
+    if (t) await secure.set(TOKEN_KEY, t);
+    else await secure.remove(TOKEN_KEY);
+  }, []);
 
-          setUserToken(response.token);
-          await AsyncStorage.setItem('userToken', response.token);
+  const signOut = useCallback(async () => {
+    await applyToken(null);
+    setUser(null);
+    setNeedsFaceSetup(false);
+  }, [applyToken]);
 
-          // Pridobi in pošlji expo push token
-          // if (Device.isDevice) {
-          //   const { status: existingStatus } = await Notifications.getPermissionsAsync();
-          //   let finalStatus = existingStatus;
-          //   if (existingStatus !== 'granted') {
-          //     const { status } = await Notifications.requestPermissionsAsync();
-          //     finalStatus = status;
-          //   }
-          //   if (finalStatus === 'granted') {
-          //     const expoPushToken = (await Notifications.getExpoPushTokenAsync({
-          //       projectId: '9c7746e1-c1e1-4947-ab63-547a04dcb404'
-          //     })).data;
-          //     console.log('Expo token:', expoPushToken);
+  const refreshUser = useCallback(async () => {
+    const me = await api.get('/api/users/me');
+    setUser(me);
+    return me;
+  }, []);
 
-          //     await fetch(`http://${LOCAL_IP}:5001/api/users/push-token`, {
-          //       method: 'POST',
-          //       headers: {
-          //         'Content-Type': 'application/json',
-          //         Authorization: `Bearer ${response.token}`,
-          //       },
-          //       body: JSON.stringify({ expoPushToken }),
-          //     });
-          //   }
-          // }
-        } catch (e) {
-          console.error("Login error:", e);
-          setError(e.message || 'Prijava ni uspela.');
-        } finally {
-          setIsLoading(false);
+  // Obnovi sejo ob zagonu aplikacije
+  useEffect(() => {
+    setUnauthorizedHandler(() => { signOut(); });
+    (async () => {
+      try {
+        const saved = await secure.get(TOKEN_KEY);
+        if (saved) {
+          setAuthToken(saved);
+          const me = await api.get('/api/users/me');
+          setUser(me);
+          setToken(saved);
+          registerPushToken().catch(() => {});
         }
-      },
-      signOut: () => {
-        setIsLoading(true);
-        setError(null);
-        setTimeout(() => {
-          setUserToken(null);
-          setIsLoading(false);
-        }, 500);
-      },
-      signUp: async (username, email, password) => {
-        setIsLoading(true);
-        setError(null);
-        try {
-          const response = await registerUser(username, email, password);
-          setUserToken(response.token);
-        } catch (e) {
-          console.error("Registration error:", e);
-          setError(e.message || 'Registracija ni uspela.');
-        } finally {
-          setIsLoading(false);
+      } catch (e) {
+        if (e.status === 401) await secure.remove(TOKEN_KEY);
+        else {
+          // brez povezave – ostani prijavljen z zadnjim žetonom
+          const saved = await secure.get(TOKEN_KEY);
+          if (saved) setToken(saved);
         }
-      },
-      userToken,
-      isLoading,
-      error,
-      clearError: () => setError(null),
-    }),
-    [userToken, isLoading, error]
-  );
+      } finally {
+        setBooting(false);
+      }
+    })();
+  }, [signOut]);
 
-  return (
-    <AuthContext.Provider value={authContextValue}> 
-      {children}
-    </AuthContext.Provider>
-  );
-};
+  const signIn = useCallback(async (email, password) => {
+    const res = await api.post('/api/users/login', { email: email.trim(), password, client: 'mobile' });
+    setUser(res.user);
+    await applyToken(res.token);
+    registerPushToken().catch(() => {});
+    return res.user;
+  }, [applyToken]);
+
+  const signUp = useCallback(async (name, email, password) => {
+    const res = await api.post('/api/users/register', { name: name.trim(), email: email.trim(), password, client: 'mobile' });
+    setUser(res.user);
+    setNeedsFaceSetup(true);
+    await applyToken(res.token);
+    registerPushToken().catch(() => {});
+    return res.user;
+  }, [applyToken]);
+
+  const value = useMemo(() => ({
+    token, user, booting, needsFaceSetup,
+    signIn, signUp, signOut, refreshUser, setUser,
+    finishFaceSetup: () => setNeedsFaceSetup(false),
+  }), [token, user, booting, needsFaceSetup, signIn, signUp, signOut, refreshUser]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
 
 export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth mora biti znotraj AuthProvider');
+  return ctx;
 };

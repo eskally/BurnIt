@@ -1,120 +1,198 @@
-from flask import Flask, request, jsonify
-import tensorflow as tf
+"""
+BurnIt ORV – Face ID API (Flask)
+
+Ta storitev je "brez stanja": ne hrani nobenih podatkov o uporabnikih.
+Vektorje obraza (embeddings) hrani backend v MongoDB; ORV API jih samo
+izračuna (vpis) oziroma primerja (prijava).
+
+Endpointi
+---------
+GET  /health                 – stanje storitve
+POST /api/orv/analyze        – hitra kontrola ene slike (za sprotni feedback v aplikaciji)
+POST /api/orv/enroll         – vpis Face ID: 3–8 slik → seznam vektorjev
+POST /api/orv/verify         – prijava: 2 sliki (naravnost + obrat glave) + shranjeni vektorji
+"""
+import json
+import os
+from functools import wraps
+
+from itertools import combinations
+
 import numpy as np
-from PIL import Image
-import io
-from keras.layers import TFSMLayer
-import requests
+from flask import Flask, jsonify, request
+
+from face_engine import MATCH_THRESHOLD, FaceEngine
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024  # 25 MB
 
-# Naloži treniran model
-model = TFSMLayer("model_tf", call_endpoint="serving_default")
+engine = FaceEngine()
 
-# Razredi
-CLASS_NAMES = ['ela', 'katja']
+INTERNAL_KEY = os.environ.get("ORV_INTERNAL_KEY", "")
 
-# URL backend API-ja (2FA)
-BACKEND_VERIFY_URL = "http://backend:5000/api/2fa/verify"
+# Pragovi za preverjanje "živosti" (liveness) z obratom glave
+FRONTAL_MAX_YAW = 0.28
+TURN_MIN_YAW = 0.30
+TURN_MIN_DELTA = 0.25
+TURNED_MARGIN = 0.08
+SAME_PERSON_MARGIN = 0.17
+ENROLL_TURNED_MARGIN = 0.20
 
-def preprocess_image(image_bytes):
-    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-    img = img.resize((128, 128))  
-    img_array = np.array(img) / 255.0  # normalizacija
-    return np.expand_dims(img_array, axis=0)
+MIN_ENROLL_IMAGES = 3
 
-@app.route('/') # Glavna stran API-ja
+
+def internal_only(fn):
+    """Če je nastavljen ORV_INTERNAL_KEY, sprejmemo samo klice backenda."""
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if INTERNAL_KEY and request.headers.get("X-Internal-Key") != INTERNAL_KEY:
+            return jsonify({"success": False, "message": "Dostop zavrnjen."}), 401
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def _images():
+    files = request.files.getlist("images") or request.files.getlist("image")
+    return [f.read() for f in files if f]
+
+
+@app.get("/")
 def index():
-    return "Hello from the ORV Face Recognition API!"
+    return "BurnIt ORV Face ID API"
 
-@app.route('/health', methods=['GET']) # Preverjanje zdravja API-ja
-def health_check():
-    return jsonify({"status": "OK", "message": "ORV API is running"}), 200
 
-@app.route('/api/orv/verify', methods=['POST']) # Endpoint za preverjanje obraza
-def verify_face():
-    print(">>> ZAČETEK verify_face() <<<", flush=True)
-    print("request.files pred pogojem:", request.files, flush=True)
-    print("request.form pred pogojem:", request.form, flush=True)
-    if 'image' not in request.files or 'sessionToken' not in request.form: # Preveri, če so prisotni potrebni podatki
-        return jsonify({ "success": False, "message": "Slika ali sessionToken manjka." }), 400
+@app.get("/health")
+def health():
+    return jsonify({"status": "OK", "engine": "YuNet + SFace", "threshold": MATCH_THRESHOLD})
 
-    image_file = request.files['image']
-    session_token = request.form['sessionToken']
 
-    try:
-        print("Prejem slike in sessionToken:", image_file, session_token)
-        print("Content-Type:", image_file.content_type)
-        image_data = image_file.read()
-        print("Velikost slike (bytes):", len(image_data))
-        input_tensor = preprocess_image(image_data) # Predprocesiranje slike
-        print("Oblika input_tensor:", input_tensor.shape)
-        predictions = model(input_tensor) # Napovedi modela
-        print("Predictions:", predictions)
-        output = predictions['output_0'].numpy() # Pridobi izhod iz modela
-        predicted_index = np.argmax(output[0]) # Najdi indeks najbolj verjetnega razreda
-        confidence = output[0][predicted_index] # Zaupanje za napoved
-        label = CLASS_NAMES[predicted_index] # Pridobi ime razreda
+@app.post("/api/orv/analyze")
+@internal_only
+def analyze():
+    images = _images()
+    if not images:
+        return jsonify({"success": False, "message": "Manjka slika."}), 400
+    res = engine.analyze(images[0])
+    return jsonify({"success": res.ok, **res.public()})
 
-        print(f"Prepoznan obraz: {label} (zaupanje: {confidence:.2f})")
-        print(f"Confidence: {confidence}, pogoj za 2FA: {confidence >= 0.8}")
 
-        if confidence >= 0.8: # Če je zaupanje dovolj visoko
-            # Pridobi ime uporabnika iz sessionToken
-            session_info_url = f"http://backend:5000/api/2fa/session-info?token={session_token}"
-            session_info_resp = requests.get(session_info_url)
-            if session_info_resp.status_code != 200:
-                return jsonify({
-                    "success": False,
-                    "message": "2FA seja ne obstaja ali je potekla."
-                }), 400
+@app.post("/api/orv/enroll")
+@internal_only
+def enroll():
+    images = _images()
+    if len(images) < MIN_ENROLL_IMAGES:
+        return jsonify({
+            "success": False,
+            "message": f"Za vpis potrebujemo vsaj {MIN_ENROLL_IMAGES} slike.",
+        }), 400
 
-            user_info = session_info_resp.json()
-            user_name = user_info.get("name")
+    results = [engine.analyze(b) for b in images]
+    good = [r for r in results if r.ok]
 
-            print(f"Prepoznan label: {label}, uporabnik iz seje: {user_name}")
+    if len(good) < MIN_ENROLL_IMAGES:
+        first_err = next((r for r in results if not r.ok), None)
+        return jsonify({
+            "success": False,
+            "message": f"Uporabnih je bilo le {len(good)} slik. " + (first_err.message if first_err else ""),
+            "frames": [r.public() for r in results],
+        }), 422
 
-            if label != user_name: # Če prepoznani obraz ne ustreza uporabniku v 2FA seji
-                return jsonify({
-                    "success": False,
-                    "label": label,
-                    "confidence": float(confidence),
-                    "message": "Prepoznani obraz ne ustreza uporabniku s to 2FA sejo."
-                }), 403
-
-            # Pošlji potrditveni zahtevek na 2FA backend
-            response = requests.post(BACKEND_VERIFY_URL, json={
-                "token": session_token,
-                "success": True
-            })
-            print("2FA backend response:", response.status_code, response.text)
-            if response.status_code == 200:
-                return jsonify({
-                    "success": True,
-                    "label": label,
-                    "confidence": float(confidence),
-                    "message": "2FA uspešno potrjen."
-                })
-            else:
-                return jsonify({
-                    "success": False,
-                    "label": label,
-                    "confidence": float(confidence),
-                    "message": "Prepoznava uspešna, a 2FA ni bil potrjen."
-                }), 400
-        else:
+    # Vse slike morajo pripadati isti osebi. Pari, kjer sta obe glavi obrnjeni
+    # naravnost, morajo biti zelo podobni; pri obrnjeni glavi dovolimo nekaj več razlike.
+    embs = [r.embedding for r in good]
+    consistency = []
+    for (i, a), (j, b) in combinations(enumerate(good), 2):
+        sim = float(a.embedding @ b.embedding)
+        both_frontal = abs(a.yaw) < FRONTAL_MAX_YAW and abs(b.yaw) < FRONTAL_MAX_YAW
+        required = MATCH_THRESHOLD - (0.05 if both_frontal else ENROLL_TURNED_MARGIN)
+        consistency.append(sim)
+        if sim < required:
             return jsonify({
                 "success": False,
-                "label": label,
-                "confidence": float(confidence),
-                "message": "Nizka stopnja zaupanja."
-            }), 403
+                "message": "Slike ne pripadajo isti osebi. Poskusi znova – v kadru naj bo samo tvoj obraz.",
+                "frames": [r.public() for r in results],
+            }), 422
 
-    except Exception as e:
-        print("Napaka pri obdelavi slike:", e)
-        print("request.files:", request.files)
-        print("request.form:", request.form)
-        return jsonify({ "success": False, "message": "Napaka pri obdelavi slike." }), 500
+    # Raznolikost kotov (ne želimo 5 enakih slik)
+    yaws = [r.yaw for r in good]
+    return jsonify({
+        "success": True,
+        "message": "Face ID uspešno nastavljen.",
+        "embeddings": [e.round(6).tolist() for e in embs],
+        "consistency": round(float(np.mean(consistency)), 3),
+        "yawRange": round(max(yaws) - min(yaws), 3),
+        "frames": [r.public() for r in results],
+    })
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5001, debug=True)
+
+@app.post("/api/orv/verify")
+@internal_only
+def verify():
+    images = _images()
+    try:
+        references = json.loads(request.form.get("references", "[]"))
+    except json.JSONDecodeError:
+        references = []
+
+    if not references:
+        return jsonify({"success": False, "code": "not_enrolled", "message": "Uporabnik nima nastavljenega Face ID."}), 400
+    if len(images) < 1:
+        return jsonify({"success": False, "message": "Manjka slika."}), 400
+
+    require_liveness = request.form.get("liveness", "true").lower() != "false"
+    if require_liveness and len(images) < 2:
+        return jsonify({"success": False, "code": "liveness", "message": "Za preverjanje živosti potrebujemo 2 sliki."}), 400
+
+    results = [engine.analyze(b) for b in images[:2]]
+    bad = next((r for r in results if not r.ok), None)
+    if bad:
+        return jsonify({"success": False, "code": bad.code, "message": bad.message,
+                        "frames": [r.public() for r in results]}), 422
+
+    scores = [engine.similarity(r.embedding, references) for r in results]
+    best = [s[0] for s in scores]
+    avg = [s[1] for s in scores]
+    # Frontalni posnetek mora doseči polni prag. Obrnjena glava ima naravno nižjo
+    # podobnost, zato zanjo velja malce blažji prag (identiteto že potrdi frontalni).
+    thresholds = [MATCH_THRESHOLD] + [MATCH_THRESHOLD - TURNED_MARGIN] * (len(best) - 1)
+    match = all(b >= t for b, t in zip(best, thresholds))
+
+    liveness = {"passed": True}
+    if require_liveness:
+        front, turned = results[0], results[1]
+        same_person = float(front.embedding @ turned.embedding) >= MATCH_THRESHOLD - SAME_PERSON_MARGIN
+        frontal_ok = abs(front.yaw) <= FRONTAL_MAX_YAW
+        turn_ok = abs(turned.yaw) >= TURN_MIN_YAW and abs(turned.yaw - front.yaw) >= TURN_MIN_DELTA
+        liveness = {
+            "passed": bool(same_person and frontal_ok and turn_ok),
+            "frontal": frontal_ok,
+            "turned": turn_ok,
+            "samePerson": same_person,
+        }
+
+    success = bool(match and liveness["passed"])
+    if success:
+        message = "Obraz potrjen."
+    elif not match:
+        message = "Obraz se ne ujema z vpisanim Face ID."
+    elif not liveness.get("frontal", True):
+        message = "Na prvi sliki glej naravnost v kamero."
+    elif not liveness.get("turned", True):
+        message = "Na drugi sliki obrni glavo bolj vstran."
+    else:
+        message = "Preverjanje živosti ni uspelo."
+
+    return jsonify({
+        "success": success,
+        "code": "ok" if success else ("no_match" if not match else "liveness"),
+        "message": message,
+        "score": round(min(best), 3),
+        "avgScore": round(float(np.mean(avg)), 3),
+        "threshold": MATCH_THRESHOLD,
+        "liveness": liveness,
+        "frames": [r.public() for r in results],
+    }), (200 if success else 403)
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5001)), debug=False)
