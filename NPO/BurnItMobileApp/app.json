@@ -16,7 +16,8 @@
         "NSCameraUsageDescription": "BurnIt uporablja kamero za nastavitev Face ID in potrjevanje prijave z obrazom.",
         "ITSAppUsesNonExemptEncryption": false,
         "NSLocationWhenInUseUsageDescription": "BurnIt uporablja lokacijo za beleženje poti med vadbo.",
-        "NSMotionUsageDescription": "BurnIt uporablja senzor gibanja za štetje korakov."
+        "NSMotionUsageDescription": "BurnIt uporablja senzor gibanja za štetje korakov.",
+        "NSLocalNetworkUsageDescription": "BurnIt se v domačem omrežju poveže s strežnikom in pošlje vadbe."
       }
     },
     "android": {
@@ -36,6 +37,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/brez-push",
       [
         "expo-camera",
         {
@@ -57,7 +59,6 @@
         }
       ],
       "expo-font",
-      "expo-splash-screen",
       [
         "expo-splash-screen",
         {
