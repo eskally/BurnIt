@@ -1,9 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, setAuthToken, setUnauthorizedHandler } from '../lib/api';
-import { secure } from '../lib/storage';
+import { secure, store } from '../lib/storage';
 import { registerPushToken } from '../services/push';
 
 const TOKEN_KEY = 'burnit_token';
+const USER_KEY = 'burnit_user';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
@@ -22,6 +23,7 @@ export function AuthProvider({ children }) {
 
   const signOut = useCallback(async () => {
     await applyToken(null);
+    await store.remove(USER_KEY);
     setUser(null);
     setNeedsFaceSetup(false);
   }, [applyToken]);
@@ -32,6 +34,11 @@ export function AuthProvider({ children }) {
     return me;
   }, []);
 
+  // Podatke uporabnika shranimo, da aplikacija deluje tudi brez povezave
+  useEffect(() => {
+    if (user) store.setJSON(USER_KEY, user).catch(() => {});
+  }, [user]);
+
   // Obnovi sejo ob zagonu aplikacije
   useEffect(() => {
     setUnauthorizedHandler(() => { signOut(); });
@@ -40,9 +47,16 @@ export function AuthProvider({ children }) {
         const saved = await secure.get(TOKEN_KEY);
         if (saved) {
           setAuthToken(saved);
+          const savedUser = await store.getJSON(USER_KEY);
+          if (savedUser) {
+            // aplikacijo odpremo takoj, na streznik ne cakamo
+            setUser(savedUser);
+            setToken(saved);
+            setBooting(false);
+          }
           const me = await api.get('/api/users/me');
           setUser(me);
-          setToken(saved);
+          if (!savedUser) setToken(saved);
           registerPushToken().catch(() => {});
         }
       } catch (e) {
