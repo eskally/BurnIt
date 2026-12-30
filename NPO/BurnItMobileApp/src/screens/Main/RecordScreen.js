@@ -33,7 +33,7 @@ export default function RecordScreen({ navigation }) {
   const [elevation, setElevation] = useState(0);
   const [speed, setSpeed] = useState(0);
 
-  const r = useRef({ accMs: 0, segStart: 0, last: null, lastAlt: null, stepsBase: 0, startedAt: null, status: 'idle', type: 'run' }).current;
+  const r = useRef({ accMs: 0, segStart: 0, last: null, lastAlt: null, stepsBase: 0, steps: null, startedAt: null, status: 'idle', type: 'run' }).current;
   const locSub = useRef(null);
   const pedoSub = useRef(null);
 
@@ -45,6 +45,7 @@ export default function RecordScreen({ navigation }) {
     if (r.status !== 'running' || (accuracy && accuracy > MAX_ACCURACY_M)) return;
 
     const point = { lat, lon, alt: Number.isFinite(altitude) ? Math.round(altitude * 10) / 10 : undefined, speed: s, timestamp: new Date(loc.timestamp || Date.now()).toISOString() };
+    if (r.steps !== null) point.steps = r.steps; // koraki od začetka vadbe do te točke
     if (!r.last) {
       r.last = { ...point, t: loc.timestamp || Date.now() };
       setRoute((prev) => [...prev, point]);
@@ -95,7 +96,11 @@ export default function RecordScreen({ navigation }) {
       if (!(await Pedometer.isAvailableAsync())) return;
       const { status: perm } = await Pedometer.requestPermissionsAsync();
       if (perm !== 'granted') return;
-      pedoSub.current = Pedometer.watchStepCount(({ steps: n }) => setSteps(r.stepsBase + n));
+      if (r.steps === null) r.steps = 0;
+      pedoSub.current = Pedometer.watchStepCount(({ steps: n }) => {
+        r.steps = r.stepsBase + n;
+        setSteps(r.steps);
+      });
     } catch {
       /* senzor ni na voljo */
     }
@@ -112,7 +117,7 @@ export default function RecordScreen({ navigation }) {
       return;
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    Object.assign(r, { accMs: 0, segStart: Date.now(), last: null, lastAlt: null, stepsBase: 0, startedAt: new Date(), status: 'running', type });
+    Object.assign(r, { accMs: 0, segStart: Date.now(), last: null, lastAlt: null, stepsBase: 0, steps: null, startedAt: new Date(), status: 'running', type });
     setRoute([]); setDistance(0); setElapsed(0); setSteps(0); setElevation(0); setSpeed(0);
     setStatus('running');
     activateKeepAwakeAsync().catch(() => {});

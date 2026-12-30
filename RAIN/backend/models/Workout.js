@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 const pointSchema = new mongoose.Schema(
-  { lat: Number, lon: Number, alt: Number, speed: Number, timestamp: String },
+  { lat: Number, lon: Number, alt: Number, speed: Number, steps: Number, timestamp: String },
   { _id: false }
 );
 
