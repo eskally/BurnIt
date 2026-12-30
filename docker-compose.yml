@@ -15,7 +15,7 @@ services:
 
   # --- MongoDB ---
   mongo:
-    image: mongo:7
+    image: mongo:8
     container_name: mongodb_burnit
     restart: unless-stopped
     ports:
@@ -74,6 +74,19 @@ services:
     environment:
       API_URL: http://backend:5000/api/workouts
     depends_on: [mosquitto, backend]
+    networks: [burnit_net]
+
+  # --- PIPR: izvoz vadb in zapis rezultatov (zazene se samo na ukaz) ---
+  # docker compose run --rm pipr izvoz.py
+  # docker compose run --rm pipr uvoz.py
+  pipr:
+    build: ./PIPR
+    profiles: [pipr]
+    environment:
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017/BurnItDB}
+    volumes:
+      - ./PIPR/podatki:/app/podatki
+    depends_on: [mongo]
     networks: [burnit_net]
 
 networks:

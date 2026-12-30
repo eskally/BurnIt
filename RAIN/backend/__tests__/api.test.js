@@ -115,6 +115,14 @@ describe('vadbe in statistika', () => {
     expect(list.body[0].pace).toBeCloseTo(30 / 5.2, 2);
   });
 
+  it('shrani korake pri GPS točkah', async () => {
+    const route = [{ lat: 46.55, lon: 15.64, steps: 0 }, { lat: 46.551, lon: 15.641, steps: 12 }, { lat: 46.552, lon: 15.642 }];
+    const res = await request(app).post('/api/workouts').set('Authorization', `Bearer ${mobileToken}`).send({ clientId: 'koraki-1', route });
+    expect(res.status).toBe(201);
+    expect(res.body.workout.route.map((p) => p.steps)).toEqual([0, 12, undefined]);
+    await request(app).delete(`/api/workouts/${res.body.workout._id}`).set('Authorization', `Bearer ${mobileToken}`);
+  });
+
   it('vrne statistiko', async () => {
     const res = await request(app).get('/api/workouts/stats?days=7').set('Authorization', `Bearer ${mobileToken}`);
     expect(res.status).toBe(200);
