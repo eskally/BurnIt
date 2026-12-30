@@ -5,6 +5,12 @@ const pointSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// Dogodek, ki ga doloci MPI program (PIPR)
+const eventSchema = new mongoose.Schema(
+  { type: { type: String, enum: ['idle', 'walk', 'run', 'climb'] }, start: Date, end: Date },
+  { _id: false }
+);
+
 const workoutSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   // Enolični ID, ki ga ustvari mobilna aplikacija – prepreči podvojene vnose (HTTP + MQTT)
@@ -20,6 +26,7 @@ const workoutSchema = new mongoose.Schema({
   startedAt: { type: Date },
   timestamp: { type: Date, default: Date.now, index: true }, // konec vadbe
   route: [pointSchema],
+  events: { type: [eventSchema], default: undefined }, // prazno, dokler vadba ni obdelana
 });
 
 workoutSchema.index({ userId: 1, clientId: 1 }, { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } });
