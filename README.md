@@ -2,7 +2,7 @@
 
 BurnIt je sistem za beleženje vadb: **mobilna aplikacija** zajema GPS pot, korake, tempo in kalorije, **spletna nadzorna plošča** prikazuje statistiko, zemljevide in napredek, prijava v splet pa je zaščitena z **Face ID (2FA)** na telefonu.
 
-Projekt povezuje predmete **SA** (Docker, infrastruktura), **RAIN** (spletna aplikacija + API), **NPO** (mobilna aplikacija, MQTT, senzorji) in **ORV** (prepoznava obraza).
+Projekt povezuje predmete **SA** (Docker, infrastruktura), **RAIN** (spletna aplikacija + API), **NPO** (mobilna aplikacija, MQTT, senzorji), **ORV** (prepoznava obraza) in **PIPR** (vzporedna obdelava vadb, glej [PIPR/README.md](PIPR/README.md)).
 
 Ekipa: **Ela Škalič** ([@eskally](https://github.com/eskally)) · **Katja Slekovec** ([@KatjaGHub](https://github.com/KatjaGHub))
 
