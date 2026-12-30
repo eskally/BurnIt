@@ -23,3 +23,6 @@ ORV/FaceRecognitionAPI/data/
 ORV/FaceRecognitionAPI/processed/
 # Lokalne nastavitve orodij
 .claude/
+
+# PIPR: izvozeni podatki uporabnikov
+PIPR/podatki/
