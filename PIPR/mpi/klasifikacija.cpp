@@ -2,6 +2,7 @@
  * Vzporedna klasifikacija vadb z MPI.
  *
  * Rank 0 prebere vadbe.csv in okna po 30 sekund razdeli med procese.
+ * Vsak proces za svoja okna doloci razred: mirovanje, hoja, tek ali vzpon.
  *
  * Prevajanje: mpicxx -O2 -Wall -Wextra -o klasifikacija klasifikacija.cpp
  * Zagon:      mpirun -np 4 ./klasifikacija vadbe.csv
@@ -22,6 +23,18 @@ const int STOLPCI = 3;  // hitrost, koraki, visina
 const int VREDNOSTI = OKNO * STOLPCI;  // stevil v enem oknu
 const int NAPAKA = -1;  // rank 0 jo poslje namesto stevila oken
 const std::string GLAVA = "user_id,ts,hitrost,koraki,visina";
+
+const int MIROVANJE = 0, HOJA = 1, TEK = 2, VZPON = 3;
+const int RAZREDI = 4;  // stevilo razredov
+
+// Meje za razvrscanje (hitrost v m/s, koraki na minuto, dvig v metrih)
+const double NIZKA_HITROST = 0.5;  // pod to mejo GPS ne loci mirovanja od hoje v prostoru
+const double MALO_KORAKOV = 30;
+const double HITROST_KOLESA = 2.5;
+const double HITROST_TEKA = 2.1;
+const double KORAKI_TEKA = 140;
+const double NAJMANJSI_DVIG = 2;
+const int DEL_OKNA = 10;  // sekund na zacetku in koncu okna, iz katerih racunamo dvig
 
 struct Vrstica {
     std::string user_id;
@@ -110,11 +123,43 @@ std::vector<float> razdeli_podatke(const std::vector<float>& vsi, const std::vec
     return moji;
 }
 
-void izpisi_proces(int rank, int st_mojih) {
+// Doloci razred enega okna. Velja prvo pravilo, ki ustreza.
+int klasificiraj(const float* okno) {
+    double hitrost = 0, koraki = 0, zacetna_visina = 0, koncna_visina = 0;
+    for (int i = 0; i < OKNO; i++) {
+        const float* sekunda = okno + i * STOLPCI;
+        hitrost += sekunda[0] / OKNO;
+        koraki += sekunda[1] * 60 / OKNO;  // na minuto
+        // povprecje vec sekund omili nihanje GPS visine
+        if (i < DEL_OKNA) zacetna_visina += sekunda[2] / DEL_OKNA;
+        if (i >= OKNO - DEL_OKNA) koncna_visina += sekunda[2] / DEL_OKNA;
+    }
+
+    // v prostoru je hitrost nizka tudi med hojo, zato morajo biti nizki tudi koraki
+    if (hitrost < NIZKA_HITROST && koraki < MALO_KORAKOV) return MIROVANJE;
+    // kolo nima svojega razreda, dogovorjeno je, da steje kot tek (tudi v klanec)
+    if (hitrost > HITROST_KOLESA && koraki < MALO_KORAKOV) return TEK;
+    if (koncna_visina - zacetna_visina >= NAJMANJSI_DVIG) return VZPON;
+    if (hitrost >= HITROST_TEKA) return TEK;
+    // tek na tekalni stezi: GPS stoji, koraki so hitri
+    if (hitrost < NIZKA_HITROST && koraki >= KORAKI_TEKA) return TEK;
+    return HOJA;
+}
+
+std::vector<int> klasificiraj_vsa(const std::vector<float>& podatki) {
+    std::vector<int> razredi(podatki.size() / VREDNOSTI);
+    for (size_t i = 0; i < razredi.size(); i++) razredi[i] = klasificiraj(&podatki[i * VREDNOSTI]);
+    return razredi;
+}
+
+void izpisi_proces(int rank, const std::vector<int>& razredi) {
     char racunalnik[MPI_MAX_PROCESSOR_NAME];
     int dolzina;
     MPI_Get_processor_name(racunalnik, &dolzina);
-    std::printf("Proces %d na %s: %d oken\n", rank, racunalnik, st_mojih);
+    int stevec[RAZREDI] = {0};
+    for (int razred : razredi) stevec[razred]++;
+    std::printf("Proces %d na %s: %d oken (mirovanje %d, hoja %d, tek %d, vzpon %d)\n", rank, racunalnik,
+                (int)razredi.size(), stevec[MIROVANJE], stevec[HOJA], stevec[TEK], stevec[VZPON]);
     std::fflush(stdout);
 }
 
@@ -147,7 +192,8 @@ int zazeni(int argc, char** argv) {
     std::vector<int> stevila(st_procesov), zacetki(st_procesov);
     razdeli(st_oken, st_procesov, stevila, zacetki);
     std::vector<float> moji = razdeli_podatke(vsi, stevila, zacetki, rank);
-    izpisi_proces(rank, moji.size() / VREDNOSTI);
+    std::vector<int> moji_razredi = klasificiraj_vsa(moji);
+    izpisi_proces(rank, moji_razredi);
     return 0;
 }
 

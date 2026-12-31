@@ -17,6 +17,31 @@ def vrstice(st_oken):
     return [f"u1,{1000 + i},1.400,1.800,270.0" for i in range(st_oken * 30)]
 
 
+def okno(hitrost, koraki_min, dvig=0, nihanje=0):
+    """Umetno okno: enakomeren dvig, visina pa vsako sekundo skoci za +/- nihanje."""
+    return [f"u1,{1000 + i},{hitrost},{koraki_min / 60:.3f},{270 + dvig * i / 29 + nihanje * (-1) ** i:.1f}"
+            for i in range(30)]
+
+
+# (opis, okno, pricakovan razred)
+PRIMERI = [
+    ("oseba stoji", okno(0.1, 0), "mirovanje"),
+    ("stoji, visina GPS niha", okno(0.2, 5, nihanje=2), "mirovanje"),
+    ("dvigalo", okno(0.1, 0, dvig=15), "mirovanje"),
+    ("hoja v prostoru", okno(0.2, 100), "hoja"),
+    ("obicajna hoja", okno(1.4, 110), "hoja"),
+    ("hoja, visina GPS niha", okno(1.4, 110, nihanje=2), "hoja"),
+    ("hoja, visina GPS odnese za 2 m", okno(1.4, 110, dvig=2), "hoja"),
+    ("hoja navzdol", okno(1.4, 110, dvig=-6), "hoja"),
+    ("tek", okno(3, 165), "tek"),
+    ("tekalna steza", okno(0.2, 165), "tek"),
+    ("kolo", okno(6, 0), "tek"),
+    ("kolo v klanec", okno(4, 0, dvig=6), "tek"),
+    ("hoja v klanec", okno(1.1, 100, dvig=5), "vzpon"),
+    ("tek v klanec", okno(2.6, 160, dvig=5), "vzpon"),
+]
+
+
 class TestKlasifikacija(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -49,6 +74,16 @@ class TestKlasifikacija(unittest.TestCase):
         self.preveri_delitev(2, 4, [1, 1, 0, 0])   # vec procesov kot oken
         self.preveri_delitev(3, 1, [3])
         self.preveri_delitev(0, 2, [0, 0])         # samo glava
+
+    def test_razredi(self):
+        # toliko procesov kot primerov: vsak dobi eno okno, zato vemo, kateri razred je cigav
+        podatki = [vrstica for _, o, _ in PRIMERI for vrstica in o]
+        r = self.zazeni(podatki, len(PRIMERI))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        razredi = dict(re.findall(r"Proces (\d+) .*\b(\w+) 1\b[,)]", r.stdout))
+        for i, (opis, _, pricakovan) in enumerate(PRIMERI):
+            with self.subTest(opis):
+                self.assertEqual(razredi.get(str(i)), pricakovan)
 
     def preveri_napako(self, r, sporocilo):
         self.assertNotEqual(r.returncode, 0)
