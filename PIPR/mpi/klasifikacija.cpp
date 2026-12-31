@@ -5,7 +5,7 @@
  * Vsak proces za svoja okna doloci razred: mirovanje, hoja, tek ali vzpon.
  * Rank 0 razrede zbere in jih zapise v rezultati.h5 (polje "razredi").
  *
- * Prevajanje: mpicxx -O2 -Wall -Wextra -o klasifikacija klasifikacija.cpp $(pkg-config --cflags --libs hdf5)
+ * Prevajanje: make
  * Zagon:      mpirun -np 4 ./klasifikacija vadbe.csv rezultati.h5
  */
 #include <hdf5.h>

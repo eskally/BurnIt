@@ -2,7 +2,7 @@
 Testi MPI programa. Program prevedejo in ga zazenejo z razlicnim stevilom procesov.
 
 Potrebuje OpenMPI, HDF5 in h5py.
-Zagon (v mapi PIPR/mpi): python3 -m unittest discover -s testi
+Zagon (v mapi PIPR/mpi): make test
 """
 import os
 import re
@@ -12,7 +12,7 @@ import unittest
 
 import h5py
 
-IZVORNA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "klasifikacija.cpp")
+MAPA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 GLAVA = "user_id,ts,hitrost,koraki,visina"
 RAZREDI = ["mirovanje", "hoja", "tek", "vzpon"]
 
@@ -53,8 +53,8 @@ class TestKlasifikacija(unittest.TestCase):
         cls.addClassCleanup(cls.zacasna.cleanup)
         cls.program = os.path.join(cls.zacasna.name, "klasifikacija")
         cls.h5 = os.path.join(cls.zacasna.name, "rezultati.h5")
-        hdf5 = subprocess.check_output(["pkg-config", "--cflags", "--libs", "hdf5"], text=True).split()
-        subprocess.run(["mpicxx", "-O2", "-Wall", "-Wextra", "-Werror", "-o", cls.program, IZVORNA] + hdf5, check=True)
+        # prevedemo v zacasno mapo, opozorilo prevajalnika pa steje za napako
+        subprocess.run(["make", "-s", "-C", MAPA, "PROGRAM=" + cls.program, "CXX=mpicxx -Werror"], check=True)
 
     def setUp(self):
         # rezultat prejsnjega testa ne sme skriti napake
