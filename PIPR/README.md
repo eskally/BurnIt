@@ -24,7 +24,14 @@ Potrebuješ Docker in datoteko `.env` v glavni mapi projekta (glej glavni README
 
    V mapi `PIPR/podatki` nastaneta `vadbe.csv` in `okna.csv`.
 
-2. Zagon MPI programa, ki v isto mapo zapiše `rezultati.h5`. *(navodila bodo dodana, ko bo program končan)*
+2. Zagon MPI programa, ki v isto mapo zapiše `rezultati.h5`:
+
+   ```bash
+   docker build -t burnit-mpi PIPR/mpi
+   docker run --rm -v "${PWD}/PIPR/podatki:/podatki" burnit-mpi
+   ```
+
+   V Windows ukaza zaženi v PowerShellu. Za zagon na dveh računalnikih glej spodaj.
 
 3. Zapis rezultatov v bazo:
 
@@ -39,6 +46,41 @@ Vadbe, krajše od 30 sekund, se ne izvozijo. Za preizkus lahko obstoječemu upor
 ```bash
 docker compose exec backend node scripts/seed-demo.js email@primer.si 60
 ```
+
+## Zagon na dveh računalnikih
+
+Potrebuješ dva računalnika v istem omrežju, na obeh Ubuntu 24.04. Lahko ga zaženeš z USB ključa (*Try Ubuntu*), brez namestitve na disk. Uporabniško ime in mapa projekta morata biti na obeh enaka.
+
+1. Na obeh računalnikih prenesi projekt in poženi namestitev. Na drugem napiši `racunalnik2`:
+
+   ```bash
+   sudo apt update && sudo apt install -y git
+   git clone -b pipr-mpi https://github.com/eskally/BurnIt.git ~/BurnIt
+   cd ~/BurnIt/PIPR/mpi
+   bash namesti.sh racunalnik1
+   ```
+
+   Na koncu se izpiše naslov računalnika. Na USB ključu uporabnik nima gesla, zato ga na drugem računalniku nastavi s `sudo passwd $USER`.
+
+2. Na prvem računalniku vpiši naslov drugega. Skripta nastavi SSH brez gesla, kopira program in naredi `hostfile`:
+
+   ```bash
+   bash povezi.sh 192.168.1.20
+   ```
+
+3. Na prvem računalniku daj `vadbe.csv` v `PIPR/podatki` in zaženi program:
+
+   ```bash
+   mpirun -np 4 --hostfile hostfile --map-by node ./klasifikacija ../podatki/vadbe.csv ../podatki/rezultati.h5
+   ```
+
+   Vsak proces izpiše ime računalnika, na katerem teče.
+
+4. Meritve pri 1, 2, 4 in 8 procesih, rezultat je v `meritve.txt`:
+
+   ```bash
+   python3 meritve.py ../podatki/vadbe.csv
+   ```
 
 ## Datoteke
 
@@ -77,6 +119,8 @@ V bazi zaporedna enaka okna združimo in shranimo v polje `events` pri vadbi:
 - Starejše vadbe imajo samo skupno število korakov. Razdelimo jih glede na prehojeno pot, zato so le ocena.
 - Zadnjih nekaj sekund vadbe (manj kot eno okno) se ne obdela.
 - Premor med vadbo je večinoma videti kot mirovanje.
+- Kolesarjenje nima svojega razreda, zato šteje kot tek.
+- Hoja ali tek v klanec šteje kot vzpon.
 
 ## Testi
 
@@ -86,10 +130,16 @@ pip install -r requirements.txt
 python -m unittest discover -s testi
 ```
 
+MPI program (v glavni mapi projekta):
+
+```bash
+docker run --rm burnit-mpi make test
+```
+
 ## Meritve
 
 *(čas in pohitritev pri 1, 2, 4 in 8 procesih – bo dodano)*
 
 ## Razdelitev točk
 
-*(dogovor med članicama – bo dodano)*
+Ela Škalič 50 %, Katja Slekovec 50 %.
