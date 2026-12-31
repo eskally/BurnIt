@@ -55,7 +55,7 @@ Potrebuješ dva računalnika v istem omrežju, na obeh Ubuntu 24.04. Lahko ga za
 
    ```bash
    sudo apt update && sudo apt install -y git
-   git clone -b pipr-mpi https://github.com/eskally/BurnIt.git ~/BurnIt
+   git clone https://github.com/eskally/BurnIt.git ~/BurnIt
    cd ~/BurnIt/PIPR/mpi
    bash namesti.sh racunalnik1
    ```
