@@ -1,6 +1,7 @@
 """
 Testi MPI programa. Program prevedejo in ga zazenejo z razlicnim stevilom procesov.
 
+Potrebuje OpenMPI, HDF5 in h5py.
 Zagon (v mapi PIPR/mpi): python3 -m unittest discover -s testi
 """
 import os
@@ -9,8 +10,11 @@ import subprocess
 import tempfile
 import unittest
 
+import h5py
+
 IZVORNA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "klasifikacija.cpp")
 GLAVA = "user_id,ts,hitrost,koraki,visina"
+RAZREDI = ["mirovanje", "hoja", "tek", "vzpon"]
 
 
 def vrstice(st_oken):
@@ -48,18 +52,31 @@ class TestKlasifikacija(unittest.TestCase):
         cls.zacasna = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.zacasna.cleanup)
         cls.program = os.path.join(cls.zacasna.name, "klasifikacija")
-        subprocess.run(["mpicxx", "-O2", "-Wall", "-Wextra", "-Werror", "-o", cls.program, IZVORNA], check=True)
+        cls.h5 = os.path.join(cls.zacasna.name, "rezultati.h5")
+        hdf5 = subprocess.check_output(["pkg-config", "--cflags", "--libs", "hdf5"], text=True).split()
+        subprocess.run(["mpicxx", "-O2", "-Wall", "-Wextra", "-Werror", "-o", cls.program, IZVORNA] + hdf5, check=True)
 
-    def zazeni(self, podatki, procesi, glava=GLAVA):
+    def setUp(self):
+        # rezultat prejsnjega testa ne sme skriti napake
+        if os.path.exists(self.h5):
+            os.remove(self.h5)
+
+    def zazeni(self, podatki, procesi, glava=GLAVA, h5=None):
         pot = os.path.join(self.zacasna.name, "vadbe.csv")
         with open(pot, "w") as f:
             f.write("\n".join([glava] + podatki) + "\n")
-        return self.zazeni_datoteko(pot, procesi)
+        return self.zazeni_datoteko(pot, procesi, h5)
 
-    def zazeni_datoteko(self, pot, procesi):
+    def zazeni_datoteko(self, pot, procesi, h5=None):
         # timeout ujame primer, ko bi kaksen proces cakal v neskoncnost
-        return subprocess.run(["mpirun", "--oversubscribe", "-np", str(procesi), self.program, pot],
+        return subprocess.run(["mpirun", "--oversubscribe", "-np", str(procesi), self.program, pot, h5 or self.h5],
                               capture_output=True, text=True, timeout=60)
+
+    def preberi_razrede(self):
+        with h5py.File(self.h5, "r") as f:
+            polje = f["razredi"]
+            self.assertEqual((polje.dtype, polje.ndim), ("int32", 1))
+            return polje[...].tolist()
 
     def preveri_delitev(self, st_oken, procesi, pricakovano):
         r = self.zazeni(vrstice(st_oken), procesi)
@@ -67,6 +84,7 @@ class TestKlasifikacija(unittest.TestCase):
         # procesi pisejo hkrati, zato vrstni red izpisa ni dolocen
         izpis = re.findall(r"Proces (\d+) na \S+: (\d+) oken", r.stdout)
         self.assertEqual(sorted((int(p), int(n)) for p, n in izpis), list(enumerate(pricakovano)))
+        self.assertEqual(self.preberi_razrede(), [1] * st_oken)  # vsa okna so hoja
 
     def test_delitev(self):
         self.preveri_delitev(8, 4, [2, 2, 2, 2])
@@ -76,19 +94,31 @@ class TestKlasifikacija(unittest.TestCase):
         self.preveri_delitev(0, 2, [0, 0])         # samo glava
 
     def test_razredi(self):
-        # toliko procesov kot primerov: vsak dobi eno okno, zato vemo, kateri razred je cigav
         podatki = [vrstica for _, o, _ in PRIMERI for vrstica in o]
-        r = self.zazeni(podatki, len(PRIMERI))
-        self.assertEqual(r.returncode, 0, r.stderr)
-        razredi = dict(re.findall(r"Proces (\d+) .*\b(\w+) 1\b[,)]", r.stdout))
-        for i, (opis, _, pricakovan) in enumerate(PRIMERI):
-            with self.subTest(opis):
-                self.assertEqual(razredi.get(str(i)), pricakovan)
+        for procesi in (1, 4, 20):  # vrstni red mora biti vedno enak
+            r = self.zazeni(podatki, procesi)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            razredi = self.preberi_razrede()
+            self.assertEqual(len(razredi), len(PRIMERI))
+            for (opis, _, pricakovan), razred in zip(PRIMERI, razredi):
+                with self.subTest(opis, procesi=procesi):
+                    self.assertEqual(RAZREDI[razred], pricakovan)
+
+    def test_zapis_ni_mogoc(self):
+        r = self.zazeni(vrstice(4), 3, h5="/ni/mape/rezultati.h5")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Napaka: datoteke /ni/mape/rezultati.h5 ni mogoce ustvariti", r.stderr)
+
+    def test_manjka_argument(self):
+        r = subprocess.run(["mpirun", "-np", "2", self.program, "vadbe.csv"], capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Uporaba:", r.stderr)
 
     def preveri_napako(self, r, sporocilo):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn(sporocilo, r.stderr)
         self.assertNotIn("Proces", r.stdout)
+        self.assertFalse(os.path.exists(self.h5))  # brez podatkov ni rezultata
 
     def test_napacna_vrstica(self):
         for slaba in ("", "u1,1005,1.4,1.8", "u1,1005,1.4,1.8,270,5", "u1,1005,abc,1.8,270",

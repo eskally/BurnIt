@@ -3,11 +3,15 @@
  *
  * Rank 0 prebere vadbe.csv in okna po 30 sekund razdeli med procese.
  * Vsak proces za svoja okna doloci razred: mirovanje, hoja, tek ali vzpon.
+ * Rank 0 razrede zbere in jih zapise v rezultati.h5 (polje "razredi").
  *
- * Prevajanje: mpicxx -O2 -Wall -Wextra -o klasifikacija klasifikacija.cpp
- * Zagon:      mpirun -np 4 ./klasifikacija vadbe.csv
+ * Prevajanje: mpicxx -O2 -Wall -Wextra -o klasifikacija klasifikacija.cpp $(pkg-config --cflags --libs hdf5)
+ * Zagon:      mpirun -np 4 ./klasifikacija vadbe.csv rezultati.h5
  */
+#include <hdf5.h>
 #include <mpi.h>
+
+#include <algorithm>
 
 #include <climits>
 #include <cmath>
@@ -34,6 +38,7 @@ const double HITROST_KOLESA = 2.5;
 const double HITROST_TEKA = 2.1;
 const double KORAKI_TEKA = 140;
 const double NAJMANJSI_DVIG = 2;
+const hsize_t KOS = 100000;  // najvec oken v enem stisnjenem kosu datoteke h5
 const int DEL_OKNA = 10;  // sekund na zacetku in koncu okna, iz katerih racunamo dvig
 
 struct Vrstica {
@@ -152,6 +157,42 @@ std::vector<int> klasificiraj_vsa(const std::vector<float>& podatki) {
     return razredi;
 }
 
+// Na ranku 0 zbere razrede vseh procesov v prvotnem vrstnem redu.
+std::vector<int> zberi(const std::vector<int>& moji, const std::vector<int>& stevila,
+                       const std::vector<int>& zacetki, int rank, int st_oken) {
+    std::vector<int> vsi(rank == 0 ? st_oken : 0);
+    // zacetki povedo, kam v skupni seznam spada del posameznega procesa
+    MPI_Gatherv(moji.data(), moji.size(), MPI_INT,
+                vsi.data(), stevila.data(), zacetki.data(), MPI_INT, 0, MPI_COMM_WORLD);
+    return vsi;
+}
+
+// Zapise razrede v HDF5 kot polje "razredi" (int32, ena dimenzija).
+void shrani_h5(const std::string& pot, const std::vector<int>& razredi) {
+    H5Eset_auto2(H5E_DEFAULT, NULL, NULL);  // napako izpisemo sami, brez dolgega izpisa knjiznice
+    hid_t datoteka = H5Fcreate(pot.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
+    if (datoteka < 0) throw std::runtime_error("datoteke " + pot + " ni mogoce ustvariti");
+
+    hsize_t velikost = razredi.size();
+    hid_t oblika = H5Screate_simple(1, &velikost, NULL);
+    hid_t lastnosti = H5Pcreate(H5P_DATASET_CREATE);
+    if (velikost > 0) {  // praznega polja ni mogoce razdeliti na kose
+        hsize_t kos = std::min(velikost, KOS);
+        H5Pset_chunk(lastnosti, 1, &kos);  // stiskanje deluje samo po kosih
+        H5Pset_deflate(lastnosti, 4);
+    }
+    hid_t polje = H5Dcreate2(datoteka, "razredi", H5T_STD_I32LE, oblika,
+                             H5P_DEFAULT, lastnosti, H5P_DEFAULT);
+    bool uspelo = H5Dwrite(polje, H5T_NATIVE_INT, H5S_ALL, H5S_ALL, H5P_DEFAULT, razredi.data()) >= 0;
+
+    // podatki gredo lahko na disk sele ob zapiranju, zato preverimo tudi to
+    uspelo = H5Dclose(polje) >= 0 && uspelo;
+    H5Pclose(lastnosti);
+    H5Sclose(oblika);
+    uspelo = H5Fclose(datoteka) >= 0 && uspelo;
+    if (!uspelo) throw std::runtime_error("zapis v " + pot + " ni uspel");
+}
+
 void izpisi_proces(int rank, const std::vector<int>& razredi) {
     char racunalnik[MPI_MAX_PROCESSOR_NAME];
     int dolzina;
@@ -169,8 +210,8 @@ int zazeni(int argc, char** argv) {
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
     MPI_Comm_size(MPI_COMM_WORLD, &st_procesov);
 
-    if (argc != 2) {
-        if (rank == 0) std::fprintf(stderr, "Uporaba: mpirun -np 4 ./klasifikacija vadbe.csv\n");
+    if (argc != 3) {
+        if (rank == 0) std::fprintf(stderr, "Uporaba: mpirun -np 4 ./klasifikacija vadbe.csv rezultati.h5\n");
         return 1;
     }
 
@@ -193,8 +234,20 @@ int zazeni(int argc, char** argv) {
     razdeli(st_oken, st_procesov, stevila, zacetki);
     std::vector<float> moji = razdeli_podatke(vsi, stevila, zacetki, rank);
     std::vector<int> moji_razredi = klasificiraj_vsa(moji);
+    std::vector<int> razredi = zberi(moji_razredi, stevila, zacetki, rank, st_oken);
     izpisi_proces(rank, moji_razredi);
-    return 0;
+
+    int izhod = 0;
+    if (rank == 0) {
+        try {
+            shrani_h5(argv[2], razredi);
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "Napaka: %s\n", e.what());
+            izhod = 1;
+        }
+    }
+    MPI_Bcast(&izhod, 1, MPI_INT, 0, MPI_COMM_WORLD);  // vsi se koncajo z istim izidom
+    return izhod;
 }
 
 int main(int argc, char** argv) {
