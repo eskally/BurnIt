@@ -193,6 +193,12 @@ void shrani_h5(const std::string& pot, const std::vector<int>& razredi) {
     if (!uspelo) throw std::runtime_error("zapis v " + pot + " ni uspel");
 }
 
+// Pocaka vse procese in vrne cas, zato je izmerjen najpocasnejsi proces.
+double izmeri() {
+    MPI_Barrier(MPI_COMM_WORLD);
+    return MPI_Wtime();
+}
+
 void izpisi_proces(int rank, const std::vector<int>& razredi) {
     char racunalnik[MPI_MAX_PROCESSOR_NAME];
     int dolzina;
@@ -217,6 +223,7 @@ int zazeni(int argc, char** argv) {
 
     std::vector<float> vsi;  // napolni ga samo rank 0
     int st_oken = 0;
+    double zacetek = izmeri();
     if (rank == 0) {
         try {
             st_oken = preberi_csv(argv[1], vsi);
@@ -226,6 +233,8 @@ int zazeni(int argc, char** argv) {
         }
     }
 
+    double prebrano = izmeri();
+
     // tudi napako posljemo vsem, sicer bi ostali procesi cakali v neskoncnost
     MPI_Bcast(&st_oken, 1, MPI_INT, 0, MPI_COMM_WORLD);
     if (st_oken == NAPAKA) return 1;
@@ -233,14 +242,21 @@ int zazeni(int argc, char** argv) {
     std::vector<int> stevila(st_procesov), zacetki(st_procesov);
     razdeli(st_oken, st_procesov, stevila, zacetki);
     std::vector<float> moji = razdeli_podatke(vsi, stevila, zacetki, rank);
+    double razdeljeno = izmeri();
     std::vector<int> moji_razredi = klasificiraj_vsa(moji);
+    double izracunano = izmeri();
     std::vector<int> razredi = zberi(moji_razredi, stevila, zacetki, rank, st_oken);
+    double zbrano = izmeri();
     izpisi_proces(rank, moji_razredi);
 
     int izhod = 0;
     if (rank == 0) {
+        double pred_zapisom = MPI_Wtime();
         try {
             shrani_h5(argv[2], razredi);
+            std::printf("Casi v sekundah: branje %.6f, razdelitev %.6f, racunanje %.6f, zbiranje %.6f, zapis %.6f\n",
+                        prebrano - zacetek, razdeljeno - prebrano, izracunano - razdeljeno,
+                        zbrano - izracunano, MPI_Wtime() - pred_zapisom);
         } catch (const std::exception& e) {
             std::fprintf(stderr, "Napaka: %s\n", e.what());
             izhod = 1;

@@ -104,6 +104,11 @@ class TestKlasifikacija(unittest.TestCase):
                 with self.subTest(opis, procesi=procesi):
                     self.assertEqual(RAZREDI[razred], pricakovan)
 
+    def test_izpise_case(self):
+        r = self.zazeni(vrstice(2), 2)
+        for del_programa in ("branje", "razdelitev", "racunanje", "zbiranje", "zapis"):
+            self.assertRegex(r.stdout, del_programa + r" \d+\.\d+")
+
     def test_zapis_ni_mogoc(self):
         r = self.zazeni(vrstice(4), 3, h5="/ni/mape/rezultati.h5")
         self.assertNotEqual(r.returncode, 0)
