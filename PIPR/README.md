@@ -9,12 +9,22 @@ MongoDB → izvoz.py → vadbe.csv → MPI program → rezultati.h5 → uvoz.py 
 | Del | Avtorica | Stanje |
 |---|---|---|
 | izvoz iz baze in zapis rezultatov (`izvoz.py`, `uvoz.py`) | Ela Škalič | narejeno |
-| MPI program v C++ | Katja Slekovec | v delu |
+| MPI program v C++ (`mpi/`) | Katja Slekovec | narejeno |
 | dokumentacija | Ela Škalič | v delu |
 
 ## Uporaba
 
 Potrebuješ Docker in datoteko `.env` v glavni mapi projekta (glej glavni README). Ukaze zaženi v glavni mapi projekta.
+
+Vse tri korake na enem računalniku požene en ukaz (preizkušeno na Macu):
+
+```bash
+./PIPR/zazeni.sh
+```
+
+Privzeto tečejo 4 procesi, za drugo število ga dodaj na konec, npr. `./PIPR/zazeni.sh 8`. Če kateri korak ne uspe, se skripta ustavi in rezultatov ne zapiše v bazo.
+
+Korake lahko zaženeš tudi posebej:
 
 1. Izvoz vadb iz baze:
 
