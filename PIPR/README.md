@@ -57,6 +57,18 @@ Vadbe, krajše od 30 sekund, se ne izvozijo. Za preizkus lahko obstoječemu upor
 docker compose exec backend node scripts/seed-demo.js email@primer.si 60
 ```
 
+## Demo vadba z znanim potekom
+
+Za preverjanje lahko dodaš umetno vadbo, pri kateri vnaprej vemo, kaj mora program ugotoviti: 5 minut hoje, 2 minuti mirovanja, 5 minut teka, 3 minute vzpona in 3 minute hoje.
+
+```bash
+docker compose run --rm --build pipr demo.py email@primer.si
+./PIPR/zazeni.sh
+docker compose run --rm pipr demo.py email@primer.si --pokazi
+```
+
+Zadnji ukaz izpiše pripravljen potek in rezultat programa. Vadbo izbrišeš z `--izbrisi` namesto `--pokazi`.
+
 ## Zagon na dveh računalnikih
 
 Potrebuješ dva računalnika v istem omrežju, na obeh Ubuntu 24.04. Lahko ga zaženeš z USB ključa (*Try Ubuntu*), brez namestitve na disk. Uporabniško ime in mapa projekta morata biti na obeh enaka.
