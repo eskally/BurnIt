@@ -1,0 +1,6 @@
+klasifikacija
+*.csv
+*.h5
+**/__pycache__
+hostfile
+meritve.txt
