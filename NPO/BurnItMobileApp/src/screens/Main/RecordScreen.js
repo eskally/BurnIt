@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext';
 import { estimateCalories, haversine, MAX_SPEED } from '../../lib/geo';
 import { fmtClock, fmtKm, fmtNum, fmtPace } from '../../lib/format';
 import { connectMQTT, disconnectMQTT } from '../../services/mqttService';
+import { startBackgroundLocation, stopBackgroundLocation } from '../../services/backgroundLocation';
 import { C, R, S, T, WORKOUT_TYPES, typeOf } from '../../theme';
 
 const MAX_ACCURACY_M = 35;
@@ -33,7 +34,7 @@ export default function RecordScreen({ navigation }) {
   const [elevation, setElevation] = useState(0);
   const [speed, setSpeed] = useState(0);
 
-  const r = useRef({ accMs: 0, segStart: 0, last: null, lastAlt: null, stepsBase: 0, steps: null, startedAt: null, status: 'idle', type: 'run' }).current;
+  const r = useRef({ accMs: 0, segStart: 0, last: null, lastAlt: null, stepsBase: 0, steps: null, startedAt: null, status: 'idle', type: 'run', background: false }).current;
   const locSub = useRef(null);
   const pedoSub = useRef(null);
 
@@ -70,17 +71,20 @@ export default function RecordScreen({ navigation }) {
 
   useEffect(() => {
     let alive = true;
+    // med vadbo tocke prihajajo iz storitve v ozadju, zato teh ne stejemo dvakrat
+    const onPreview = (loc) => { if (!r.background) onLocation(loc); };
     (async () => {
+      await stopBackgroundLocation(); // ce je ostala vklopljena od prejsnjega zagona
       const { status: perm } = await Location.requestForegroundPermissionsAsync();
       if (perm !== 'granted') { setGps({ state: 'denied' }); return; }
       const sub = await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 2000, distanceInterval: 2 },
-        onLocation,
+        onPreview,
       );
       if (alive) locSub.current = sub; else sub.remove();
     })().catch(() => setGps({ state: 'error' }));
-    return () => { alive = false; locSub.current?.remove(); };
-  }, [onLocation]);
+    return () => { alive = false; locSub.current?.remove(); stopBackgroundLocation(); };
+  }, [onLocation, r]);
 
   // ------------------------------------------------------------ čas
   useEffect(() => {
@@ -122,6 +126,10 @@ export default function RecordScreen({ navigation }) {
     setStatus('running');
     activateKeepAwakeAsync().catch(() => {});
     startPedometer();
+    startBackgroundLocation(onLocation).then((on) => {
+      if (r.status === 'idle') stopBackgroundLocation(); // vadba je bila medtem ze zavrzena
+      else r.background = on;
+    });
     connectMQTT(user?.id).catch(() => {});
   };
 
@@ -146,6 +154,8 @@ export default function RecordScreen({ navigation }) {
 
   const reset = () => {
     r.status = 'idle';
+    r.background = false;
+    stopBackgroundLocation();
     stopPedometer();
     deactivateKeepAwake();
     disconnectMQTT(user?.id);

@@ -48,7 +48,8 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "BurnIt uporablja lokacijo za beleženje poti med vadbo."
+          "locationWhenInUsePermission": "BurnIt uporablja lokacijo za beleženje poti med vadbo.",
+          "isIosBackgroundLocationEnabled": true
         }
       ],
       "expo-secure-store",
