@@ -57,6 +57,18 @@ Vadbe, krajše od 30 sekund, se ne izvozijo. Za preizkus lahko obstoječemu upor
 docker compose exec backend node scripts/seed-demo.js email@primer.si 60
 ```
 
+## Demo vadba z znanim potekom
+
+Za preverjanje lahko dodaš umetno vadbo, pri kateri vnaprej vemo, kaj mora program ugotoviti: 5 minut hoje, 2 minuti mirovanja, 5 minut teka, 3 minute vzpona in 3 minute hoje.
+
+```bash
+docker compose run --rm --build pipr demo.py email@primer.si
+./PIPR/zazeni.sh
+docker compose run --rm pipr demo.py email@primer.si --pokazi
+```
+
+Zadnji ukaz izpiše pripravljen potek in rezultat programa. Vadbo izbrišeš z `--izbrisi` namesto `--pokazi`.
+
 ## Zagon na dveh računalnikih
 
 Potrebuješ dva računalnika v istem omrežju, na obeh Ubuntu 24.04. Lahko ga zaženeš z USB ključa (*Try Ubuntu*), brez namestitve na disk. Uporabniško ime in mapa projekta morata biti na obeh enaka.
@@ -78,21 +90,26 @@ Potrebuješ dva računalnika v istem omrežju, na obeh Ubuntu 24.04. Lahko ga za
    bash povezi.sh 192.168.1.20
    ```
 
-3. Na prvem računalniku daj `vadbe.csv` v `PIPR/podatki` in zaženi program:
+3. Na prvem računalniku zaženi program z demo vadbo:
 
    ```bash
-   mpirun -np 4 --hostfile hostfile --map-by node ./klasifikacija ../podatki/vadbe.csv ../podatki/rezultati.h5
+   mpirun -np 4 --hostfile hostfile --map-by node ./klasifikacija ../primer/demo.csv ../podatki/rezultati.h5
    ```
 
-   Vsak proces izpiše ime računalnika, na katerem teče.
+   Vsak proces izpiše ime računalnika, na katerem teče, zato morata biti v izpisu obe imeni. Skupaj mora biti 36 oken: 4 mirovanje, 16 hoja, 10 tek in 6 vzpon.
 
 4. Meritve pri 1, 2, 4 in 8 procesih, rezultat je v `meritve.txt`:
 
    ```bash
-   python3 meritve.py ../podatki/vadbe.csv
+   gunzip -k ../primer/meritve.csv.gz
+   python3 meritve.py ../primer/meritve.csv
    ```
 
+5. Pred ugašanjem shrani `meritve.txt` drugam, ker se na USB ključu ob izklopu vse izbriše.
+
 ## Datoteke
+
+V mapi `primer` so samo izmišljeni podatki: `demo.csv` je demo vadba z znanim potekom, `meritve.csv.gz` pa velik vzorec za meritve.
 
 **vadbe.csv** – vhod za MPI program, ena vrstica na sekundo
 
