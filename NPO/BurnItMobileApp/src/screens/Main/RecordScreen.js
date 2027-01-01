@@ -12,8 +12,10 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import RouteMap from '../../components/RouteMap';
 import { useAuth } from '../../context/AuthContext';
 import { estimateCalories, haversine, MAX_SPEED } from '../../lib/geo';
+import { fillSteps } from '../../lib/steps';
 import { fmtClock, fmtKm, fmtNum, fmtPace } from '../../lib/format';
 import { connectMQTT, disconnectMQTT } from '../../services/mqttService';
+import { startBackgroundLocation, stopBackgroundLocation } from '../../services/backgroundLocation';
 import { C, R, S, T, WORKOUT_TYPES, typeOf } from '../../theme';
 
 const MAX_ACCURACY_M = 35;
@@ -23,7 +25,7 @@ export default function RecordScreen({ navigation }) {
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
   const [type, setType] = useState('run');
-  const [status, setStatus] = useState('idle'); // idle | running | paused
+  const [status, setStatus] = useState('idle'); // idle | running | paused | finishing
   const [gps, setGps] = useState({ state: 'searching', accuracy: null });
   const [current, setCurrent] = useState(null);
   const [route, setRoute] = useState([]);
@@ -33,7 +35,7 @@ export default function RecordScreen({ navigation }) {
   const [elevation, setElevation] = useState(0);
   const [speed, setSpeed] = useState(0);
 
-  const r = useRef({ accMs: 0, segStart: 0, last: null, lastAlt: null, stepsBase: 0, steps: null, startedAt: null, status: 'idle', type: 'run' }).current;
+  const r = useRef({ accMs: 0, segStart: 0, last: null, lastAlt: null, stepsBase: 0, steps: null, startedAt: null, status: 'idle', type: 'run', background: false, segments: [] }).current;
   const locSub = useRef(null);
   const pedoSub = useRef(null);
 
@@ -70,17 +72,20 @@ export default function RecordScreen({ navigation }) {
 
   useEffect(() => {
     let alive = true;
+    // med vadbo tocke prihajajo iz storitve v ozadju, zato teh ne stejemo dvakrat
+    const onPreview = (loc) => { if (!r.background) onLocation(loc); };
     (async () => {
+      await stopBackgroundLocation(); // ce je ostala vklopljena od prejsnjega zagona
       const { status: perm } = await Location.requestForegroundPermissionsAsync();
       if (perm !== 'granted') { setGps({ state: 'denied' }); return; }
       const sub = await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 2000, distanceInterval: 2 },
-        onLocation,
+        onPreview,
       );
       if (alive) locSub.current = sub; else sub.remove();
     })().catch(() => setGps({ state: 'error' }));
-    return () => { alive = false; locSub.current?.remove(); };
-  }, [onLocation]);
+    return () => { alive = false; locSub.current?.remove(); stopBackgroundLocation(); };
+  }, [onLocation, r]);
 
   // ------------------------------------------------------------ čas
   useEffect(() => {
@@ -117,17 +122,22 @@ export default function RecordScreen({ navigation }) {
       return;
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    Object.assign(r, { accMs: 0, segStart: Date.now(), last: null, lastAlt: null, stepsBase: 0, steps: null, startedAt: new Date(), status: 'running', type });
+    Object.assign(r, { accMs: 0, segStart: Date.now(), last: null, lastAlt: null, stepsBase: 0, steps: null, startedAt: new Date(), status: 'running', type, segments: [{ from: Date.now(), to: null }] });
     setRoute([]); setDistance(0); setElapsed(0); setSteps(0); setElevation(0); setSpeed(0);
     setStatus('running');
     activateKeepAwakeAsync().catch(() => {});
     startPedometer();
+    startBackgroundLocation(onLocation).then((on) => {
+      if (r.status === 'idle') stopBackgroundLocation(); // vadba je bila medtem ze zavrzena
+      else r.background = on;
+    });
     connectMQTT(user?.id).catch(() => {});
   };
 
   const pause = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
     r.accMs += Date.now() - r.segStart;
+    r.segments[r.segments.length - 1].to = Date.now();
     r.status = 'paused';
     r.stepsBase = steps;
     stopPedometer();
@@ -138,6 +148,7 @@ export default function RecordScreen({ navigation }) {
   const resume = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     r.segStart = Date.now();
+    r.segments.push({ from: Date.now(), to: null });
     r.last = null; // razdalje med premorom ne štejemo
     r.status = 'running';
     setStatus('running');
@@ -146,6 +157,8 @@ export default function RecordScreen({ navigation }) {
 
   const reset = () => {
     r.status = 'idle';
+    r.background = false;
+    stopBackgroundLocation();
     stopPedometer();
     deactivateKeepAwake();
     disconnectMQTT(user?.id);
@@ -153,23 +166,39 @@ export default function RecordScreen({ navigation }) {
     setRoute([]); setDistance(0); setElapsed(0); setSteps(0); setElevation(0); setSpeed(0);
   };
 
-  const finish = () => {
+  // Koraki iz zgodovine telefona (samo iOS). Ce ni na voljo, ostanejo sproti prebrani.
+  const readSteps = async () => {
+    if (Platform.OS !== 'ios' || r.steps === null || !route.length) return { route, steps };
+    try {
+      const segments = r.segments.map((x) => ({ from: x.from, to: x.to || Date.now() }));
+      const history = await fillSteps(route, segments, async (from, to) => (await Pedometer.getStepCountAsync(new Date(from), new Date(to))).steps);
+      return history.steps > 0 ? { route: history.route, steps: Math.max(steps, history.steps) } : { route, steps };
+    } catch (e) {
+      console.log('Zgodovina korakov ni na voljo:', e.message);
+      return { route, steps };
+    }
+  };
+
+  const finish = async () => {
+    const endedAt = new Date();
     const duration = Math.floor((r.accMs + (r.status === 'running' ? Date.now() - r.segStart : 0)) / 1000);
     if (duration < 10) {
       Alert.alert('Prekratka vadba', 'Vadba mora trajati vsaj 10 sekund.', [{ text: 'Nadaljuj', style: 'cancel' }, { text: 'Zavrzi', style: 'destructive', onPress: reset }]);
       return;
     }
+    setStatus('finishing');
+    const counted = await readSteps();
     const workout = {
       clientId: Crypto.randomUUID(),
       type,
       duration,
       distance: +distance.toFixed(3),
-      steps,
+      steps: counted.steps,
       elevationGain: Math.round(elevation),
       calories: estimateCalories({ type, weightKg: user?.weightKg, durationSec: duration, distanceKm: distance }),
       startedAt: r.startedAt?.toISOString(),
-      timestamp: new Date().toISOString(),
-      route,
+      timestamp: endedAt.toISOString(),
+      route: counted.route,
     };
     reset();
     navigation.navigate('WorkoutSummary', { workout });
@@ -268,6 +297,7 @@ export default function RecordScreen({ navigation }) {
             </View>
           )}
         </View>
+        {status === 'finishing' && <Text style={[T.small, { textAlign: 'center' }]}>Zaključujem vadbo …</Text>}
         {status === 'paused' && <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>Premor · tapni ■ za konec</Text>}
       </View>
     </View>
